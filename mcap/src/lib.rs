@@ -364,26 +364,21 @@ pub fn main_debug_identifier(readcap: &ImmutableReadCap) -> Result<(), MagicCapE
 /// "mcap debug info"
 pub fn main_debug_info(
     readcap: &ImmutableReadCap,
-    catalog: &Option<PathBuf>,
+    catalogs: &Vec<Box<dyn ImmutableCatalog>>,
 ) -> Result<(), MagicCapError> {
-    if !catalog.is_some() {
-        return Err(MagicCapError::GenericError(
-            "Need a catalog to find readcap metadata".to_string(),
-        ));
-    }
-    let catalog = ImmutableDirectoryCatalog::create(catalog.clone().unwrap())?;
-
-    let id: ImmutableIdentifier = (readcap).into();
-    let imm = catalog.load(&id)?;
-    let meta = imm.metadata;
-    println!(" identifier: {id}");
-    println!(" block-size: {}", meta.block_size);
-    println!("      bytes: {}", meta.size);
-    println!("     blocks: {}", meta.blocks);
-    println!("encrypted metadata:");
-    let secret_meta = meta.secret_metadata(readcap);
-    for (k, v) in secret_meta.data {
-        println!("  {k:>20}: {v}");
+    for catalog in catalogs {
+        let id: ImmutableIdentifier = (readcap).into();
+        let imm = catalog.load(&id)?;
+        let meta = imm.metadata;
+        println!(" identifier: {id}");
+        println!(" block-size: {}", meta.block_size);
+        println!("      bytes: {}", meta.size);
+        println!("     blocks: {}", meta.blocks);
+        println!("encrypted metadata:");
+        let secret_meta = meta.secret_metadata(readcap);
+        for (k, v) in secret_meta.data {
+            println!("  {k:>20}: {v}");
+        }
     }
     Ok(())
 }
