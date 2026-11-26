@@ -64,9 +64,6 @@ enum DebugCommands {
 
     #[command(about = "Print human-readable information about the Read Cap")]
     Info {
-        #[arg(long)]
-        catalog: Option<PathBuf>,
-
         readcap: ImmutableReadCap,
     },
 }
@@ -295,7 +292,7 @@ fn main() {
         // todo: might make sense to promote --catalog to top-level
         Some(Commands::Debug { command }) => match command {
             Some(DebugCommands::Identifier { readcap }) => main_debug_identifier(readcap),
-            Some(DebugCommands::Info { readcap, catalog }) => main_debug_info(readcap, catalog),
+            Some(DebugCommands::Info { readcap }) => main_debug_info(readcap, &catalogs),
             None => Ok(()),
         },
         Some(Commands::Anthology { command }) => match command {
