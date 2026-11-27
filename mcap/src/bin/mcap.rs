@@ -90,8 +90,15 @@ enum AnthologyCommands {
 #[derive(Subcommand)]
 #[command(arg_required_else_help(true))]
 enum MutableCommands {
-    #[command(about = "Create a brand new Mutable")]
-    Create { readcap: ImmutableReadCap },
+    #[command(about = "Create a brand new Mutable and output the private and public caps")]
+    Create {
+        /// output only the private cap
+        #[arg(short, long)]
+        private_only: bool,
+        
+        /// initial value of the mutable
+        readcap: ImmutableReadCap
+    },
 
     #[command(about = "Change the contents of an existing Mutable")]
     Update { mutable: MutableWriteCap, readcap: ImmutableReadCap },
@@ -303,7 +310,7 @@ fn main() {
             None => Ok(()),
         },
         Some(Commands::Mutable { command }) => match command {
-            Some(MutableCommands::Create { readcap }) => main_mutable_create(readcap),
+            Some(MutableCommands::Create { readcap, private_only }) => main_mutable_create(readcap, *private_only),
             Some(MutableCommands::Update { mutable, readcap }) => main_mutable_update(mutable, readcap),
             Some(MutableCommands::Show { mutable }) => main_mutable_show(mutable),
             None => Ok(()),
