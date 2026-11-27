@@ -69,6 +69,9 @@ pub enum MagicCapError {
     #[error("Conversion error on utf8")]
     UtfSadness(#[from] std::string::FromUtf8Error),
 
+    #[error("dalek ed25519: {0}")]
+    DalekExterminate(#[from] ed25519_dalek::ed25519::Error),
+
     // for reasons unknown to me this demands Sync .. but we're not
     // actually referencing the sub-error longer-term are we?
     //#[error("Failed to downcast correctly")]
