@@ -3,6 +3,7 @@ use magic_cap_cli::{
     main_anthology_create, main_anthology_list, main_debug_identifier, main_debug_info,
     main_decrypt, main_encrypt, main_export, main_reduce, main_verify, main_mutable_create,
     main_mutable_update, main_mutable_show,
+    BothCaps,
 };
 use magic_cap::mutable::MutableWriteCap;
 use tracing_subscriber::FmtSubscriber;
@@ -99,6 +100,7 @@ enum MutableCommands {
     Show { mutable: MutableWriteCap },
 }
 
+
 #[derive(Subcommand)]
 #[command(arg_required_else_help(true))]
 enum Commands {
@@ -127,7 +129,7 @@ enum Commands {
         //        ciphertext_loader: CiphertextLoad,
 
         // non-optional magic-cap string
-        cap: ImmutableReadCap,
+        cap: BothCaps,
 
         #[arg(
             short,
@@ -283,7 +285,7 @@ fn main() {
             cap,
             //            ciphertext_loader: ciphertext_load,
             plaintext,
-        }) => main_decrypt(cap, &catalogs, plaintext),
+        }) => main_decrypt(&cap, &catalogs, plaintext),
         Some(Commands::Verify { cap }) => main_verify(cap, &mut catalogs),
         Some(Commands::Reduce { cap }) => main_reduce(&mut std::io::stdout(), cap),
         Some(Commands::Export { catalog, output }) => {

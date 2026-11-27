@@ -585,6 +585,7 @@ dependencies = [
  "fiat-crypto",
  "rustc_version",
  "subtle",
+ "zeroize",
 ]
 
 [[package]]
@@ -717,6 +718,7 @@ dependencies = [
  "ed25519",
  "sha2 0.11.1",
  "subtle",
+ "zeroize",
 ]
 
 [[package]]
@@ -1424,6 +1426,7 @@ dependencies = [
  "criterion",
  "ctr",
  "data-encoding",
+ "ed25519-dalek",
  "getrandom 0.4.3",
  "hkdf",
  "include-doc",

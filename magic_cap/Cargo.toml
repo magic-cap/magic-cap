@@ -39,7 +39,7 @@ tracing = { workspace = true }
 hkdf = { workspace = true  }
 include-doc = { workspace = true }
 mainline = { workspace = true }
-
+ed25519-dalek = { workspace = true }
 
 [dev-dependencies]
 proptest = { workspace = true }
