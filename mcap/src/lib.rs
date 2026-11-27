@@ -524,7 +524,9 @@ pub fn main_anthology_list(
 pub fn main_mutable_create(readcap: &ImmutableReadCap) -> Result<(), MagicCapError> {
     let mut publisher = magic_cap::mutable::MutablePublisher::connect_mainline()?;
     let writecap = publisher.create(readcap)?;
-    println!("{}", writecap);
+    println!("private write cap: {}", writecap);
+    let readcap = MutableReadCap::from(writecap);
+    println!("  public read cap: {}", readcap);
     Ok(())
 }
 
