@@ -367,6 +367,8 @@ pub struct AnthologyEntry {
 
 /// "mcap anthology create"
 pub fn main_anthology_create(directory: &Path) -> Result<(), MagicCapError> {
+    // FIXME TODO: this should take a Publisher, and use that not Catalog
+    // FIXME: ImmutableDirectoryCatalog::insert() shouldn't exist (Publisher only!)
     // need a catalog -- waiting for shapr's PR to "promote" it to top-level
     let mut catalog = ImmutableDirectoryCatalog::create(PathBuf::from("data/root"))?;
 
@@ -387,9 +389,10 @@ pub fn main_anthology_create(directory: &Path) -> Result<(), MagicCapError> {
         let t = p.file_type().expect("Cannot stat file");
         if t.is_file() {
             debug!("Encoding file {:?}", p.file_name());
-            let mut anthmeta = HashMap::new();
-            anthmeta.insert("mime-type".to_string(), "magic-cap/anthology".to_string());
-            let mut builder = catalog.insert(4096, anthmeta).expect("Creating catalog entry");
+            let entrymeta = HashMap::new();
+            // don't really need "suggested-filename" here because anthology already has the entry name
+            // todo: but mime-type would be nice!
+            let mut builder = catalog.insert(4096, entrymeta).expect("Creating catalog entry");
             let mut path: std::path::PathBuf = directory.to_path_buf();
             path.push(p.file_name());
             let mut plaintext = std::io::BufReader::new(std::fs::File::open(path.clone()).unwrap());
@@ -409,8 +412,10 @@ pub fn main_anthology_create(directory: &Path) -> Result<(), MagicCapError> {
 
     // refactor into its own function, probably
     // FIXME metadata wrong
+    let mut anthmeta = HashMap::new();
+    anthmeta.insert("mime-type".to_string(), "magic-cap/anthology".to_string());
     let mut builder = catalog
-        .insert(4096, HashMap::new())
+        .insert(4096, anthmeta)
         .expect("Create catalog anthology entry");
     for entry in anthology {
         writeln!(builder, "{} {}", entry.cap, entry.name).expect("Writing anthology entry");
