@@ -107,6 +107,7 @@ use magic_cap::{
 use magic_cap::mutable::MutableWriteCap;
 use std::io::prelude::*;
 use std::path::{Path, PathBuf};
+use std::collections::HashMap;
 
 use walkdir::WalkDir;
 
@@ -130,45 +131,15 @@ pub fn main_encrypt(
     // <meta_offset>: <metadata>
     // 8 bytes: u64 meta_offset to start of metadata
 
-    let mut cryptor: ImmutableBuilder = publisher.insert(blocksize)?;
+    // TODO FIXME: can we use HashMap<str, str>??
+    let mut meta: HashMap<String, String> = HashMap::new();
+    let basename: &str = plain_text.file_name().map(|v| v.to_str()).flatten().unwrap_or("unknown");
+    meta.insert("suggested-filename".to_string(), basename.to_string());
+
+    let mut cryptor: ImmutableBuilder = publisher.insert(blocksize, meta)?;
 
     // todo: do we we want a way to do stdout (or maybe arbitrary
     // file) output..?
-    //
-    // (having _just_ stdout would solve this, if you redirect to a
-    // file .. and then we write the cap-string to stderr??)
-    /*
-    } else {
-        // no output file AND no catalog, so user wants ciphertext on stdout
-        let stdio = std::io::stdout(); //.lock();
-        let mut cryptor: ImmutableBuilder<std::io::Stdout> =
-            ImmutableBuilder::new(blocksize, stdio, None)?;
-
-        // FIXME: TODO: this "cryptor" is a different type than the
-        // other "cryptor", because ImmutableBuilder has its "writer"
-        // type as a generic -- so it's part of the type, and we can't
-        // have one variable that points at ImmutableBuilder<File> OR
-        // ImmutableBuilder<Stdio> .. using Box<dyn Write> gets rid of
-        // the generic, but then the "consume / un-consume" pattern on
-        // done() doesn't work .. see the "stream.rs" example for why
-
-        let mut plaintext: Vec<u8> = vec![0u8; blocksize];
-
-        let mut r = input_file.read(&mut plaintext)?;
-        while r != 0 {
-            // resize is here to remove bytes in case we don't read a block's worth of bytes
-            // XXX wait, isn't this the *first* read? I don't think we need this here!
-            plaintext.resize(r, 0);
-            let _ = cryptor.write(&plaintext)?;
-            r = input_file.read(&mut plaintext)?;
-        }
-        let (cap, _) = cryptor.done()?;
-
-        let capstr = format!("{cap}");
-        writeln!(output, "{capstr}")?;
-        return Ok(());
-    };
-     */
 
     let mut plaintext: Vec<u8> = vec![0u8; blocksize];
 
@@ -418,7 +389,9 @@ pub fn main_anthology_create(directory: &Path) -> Result<(), MagicCapError> {
         let t = p.file_type().expect("Cannot stat file");
         if t.is_file() {
             debug!("Encoding file {:?}", p.file_name());
-            let mut builder = catalog.insert(4096).expect("Creating catalog entry");
+            let mut anthmeta = HashMap::new();
+            anthmeta.insert("mime-type".to_string(), "magic-cap/anthology".to_string());
+            let mut builder = catalog.insert(4096, anthmeta).expect("Creating catalog entry");
             let mut path: std::path::PathBuf = directory.to_path_buf();
             path.push(p.file_name());
             let mut plaintext = std::io::BufReader::new(std::fs::File::open(path.clone()).unwrap());
@@ -437,8 +410,9 @@ pub fn main_anthology_create(directory: &Path) -> Result<(), MagicCapError> {
     }
 
     // refactor into its own function, probably
+    // FIXME metadata wrong
     let mut builder = catalog
-        .insert(4096)
+        .insert(4096, HashMap::new())
         .expect("Create catalog anthology entry");
     for entry in anthology {
         writeln!(builder, "{} {}", entry.cap, entry.name).expect("Writing anthology entry");
