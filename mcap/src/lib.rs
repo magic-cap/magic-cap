@@ -99,6 +99,7 @@
 use tracing::debug;
 
 use magic_cap::err::MagicCapError;
+use magic_cap::mutable::{MutableReadCap, MutableWriteCap};
 /// Functions that implement the core CLI commands
 use magic_cap::{
     Immutable, ImmutableBuilder, ImmutableCatalog, ImmutableDirectoryCatalog, ImmutableIdentifier,
@@ -110,6 +111,36 @@ use std::path::{Path, PathBuf};
 use walkdir::WalkDir;
 
 pub mod tests;
+
+// support some options taking either an ImmutableReadCap or a
+// MutableReadCap
+#[derive(Clone, Debug)]
+pub enum BothCaps {
+    Mutable(MutableReadCap),
+    Immutable(ImmutableReadCap),
+}
+
+impl std::convert::TryFrom<&str> for BothCaps {
+    type Error = MagicCapError;
+
+    fn try_from(s: &str) -> Result<Self, Self::Error> {
+        if s.starts_with("mcap0m") {
+            Ok(BothCaps::Mutable(MutableReadCap::try_from(s)?))
+        } else {
+            Ok(BothCaps::Immutable(ImmutableReadCap::try_from(s)?))
+        }
+    }
+}
+
+// clap wants FromStr
+// https://docs.rs/clap/latest/clap/_cookbook/typed_derive/index.html
+impl std::str::FromStr for BothCaps {
+    type Err = MagicCapError;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        BothCaps::try_from(s)
+    }
+}
 
 /// Implementation of "mcap encrypt"
 /// This is the top level function for easy use of this crate by applications or other libraries.
@@ -191,7 +222,7 @@ pub fn main_encrypt(
 /// if outfile is None, write to standard output.
 /// if the vectors are not empty, search each of them in order for matching encrypted data.
 pub fn main_decrypt(
-    readcap: &ImmutableReadCap,
+    somecap: &BothCaps,
     catalogs: &Vec<Box<dyn ImmutableCatalog>>,
     outfile: &Option<PathBuf>,
 ) -> Result<(), MagicCapError> {
@@ -204,7 +235,16 @@ pub fn main_decrypt(
         Box::new(std::io::stdout()) as Box<dyn Write>
     };
 
-    let id: ImmutableIdentifier = readcap.into();
+    // did we get an Immutable or a Mutable? in one case we have to
+    // fetch from Mainline
+    let readcap: ImmutableReadCap = match somecap {
+        BothCaps::Mutable(mutcap) => {
+            let mut dht = magic_cap::mutable::MutablePublisher::connect_mainline()?;
+            dht.get(&mutcap)?.clone()
+        }
+        BothCaps::Immutable(cap) => cap.clone(),
+    };
+    let id: ImmutableIdentifier = ImmutableIdentifier::from(&readcap);
 
     for catalog in catalogs {
         if let Ok(mut imm) = catalog.stream(&id) {
@@ -259,6 +299,9 @@ pub fn main_reduce(output: &mut impl Write, cap: &str) -> Result<(), MagicCapErr
         writeln!(output, "{verifycap}")?;
     } else if let Ok(verifycap) = ImmutableVerifyCap::try_from(cap) {
         writeln!(output, "{verifycap}")?;
+    } else if let Ok(writecap) = MutableWriteCap::try_from(cap) {
+        let mutable_read_cap = MutableReadCap::from(writecap);
+        writeln!(output, "{mutable_read_cap}")?;
     } else {
         writeln!(output, "Unknown kind of cap.")?;
         return Err(MagicCapError::InvalidCap(cap.to_string()));
@@ -363,26 +406,21 @@ pub fn main_debug_identifier(readcap: &ImmutableReadCap) -> Result<(), MagicCapE
 /// "mcap debug info"
 pub fn main_debug_info(
     readcap: &ImmutableReadCap,
-    catalog: &Option<PathBuf>,
+    catalogs: &Vec<Box<dyn ImmutableCatalog>>,
 ) -> Result<(), MagicCapError> {
-    if !catalog.is_some() {
-        return Err(MagicCapError::GenericError(
-            "Need a catalog to find readcap metadata".to_string(),
-        ));
-    }
-    let catalog = ImmutableDirectoryCatalog::create(catalog.clone().unwrap())?;
-
-    let id: ImmutableIdentifier = (readcap).into();
-    let imm = catalog.load(&id)?;
-    let meta = imm.metadata;
-    println!(" identifier: {id}");
-    println!(" block-size: {}", meta.block_size);
-    println!("      bytes: {}", meta.size);
-    println!("     blocks: {}", meta.blocks);
-    println!("encrypted metadata:");
-    let secret_meta = meta.secret_metadata(readcap);
-    for (k, v) in secret_meta.data {
-        println!("  {k:>20}: {v}");
+    for catalog in catalogs {
+        let id: ImmutableIdentifier = (readcap).into();
+        let imm = catalog.load(&id)?;
+        let meta = imm.metadata;
+        println!(" identifier: {id}");
+        println!(" block-size: {}", meta.block_size);
+        println!("      bytes: {}", meta.size);
+        println!("     blocks: {}", meta.blocks);
+        println!("encrypted metadata:");
+        let secret_meta = meta.secret_metadata(readcap);
+        for (k, v) in secret_meta.data {
+            println!("  {k:>20}: {v}");
+        }
     }
     Ok(())
 }
@@ -477,6 +515,43 @@ pub fn main_anthology_list(
     Err(MagicCapError::GenericError(
         "Couldn't find corresponding Data".to_string(),
     ))
+}
+
+/// "mcap mutable create"
+pub fn main_mutable_create(
+    readcap: &ImmutableReadCap,
+    private_only: bool,
+) -> Result<(), MagicCapError> {
+    let mut publisher = magic_cap::mutable::MutablePublisher::connect_mainline()?;
+    let writecap = publisher.create(readcap)?;
+    if private_only {
+        println!("{}", writecap);
+    } else {
+        println!("private write cap: {}", writecap);
+        let readcap = MutableReadCap::from(writecap);
+        println!("  public read cap: {}", readcap);
+    }
+    Ok(())
+}
+
+/// "mcap mutable update"
+pub fn main_mutable_update(
+    mutable: &MutableWriteCap,
+    readcap: &ImmutableReadCap,
+) -> Result<(), MagicCapError> {
+    let publisher = magic_cap::mutable::MutablePublisher::connect_mainline()?;
+    mutable.update(&publisher, readcap)?;
+    Ok(())
+}
+
+/// "mcap mutable show"
+pub fn main_mutable_show(mutable: &MutableWriteCap) -> Result<(), MagicCapError> {
+    let mut publisher = magic_cap::mutable::MutablePublisher::connect_mainline()?;
+    let mcap: MutableReadCap = mutable.into();
+    let cap = publisher.get(&mcap)?;
+    println!("{}", cap);
+
+    Ok(())
 }
 
 // okay, thinking about this all in terms of Catalogs

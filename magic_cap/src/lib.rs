@@ -193,6 +193,7 @@
 
 mod catalog;
 pub mod err;
+pub mod mutable; // FIXME TODO do we actually want to export everything??
 // TODO: think: this is really only "pub" for examples/hash.rs .. make it private again?
 pub mod tahoe;
 
