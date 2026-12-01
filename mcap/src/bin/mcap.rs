@@ -1,3 +1,4 @@
+use magic_cap::mutable::MutableWriteCap;
 use magic_cap::{ImmutableReadCap, connect_catalog, connect_publisher};
 use magic_cap_cli::{
     main_anthology_create, main_anthology_list, main_debug_identifier, main_debug_info,
@@ -61,9 +62,7 @@ enum DebugCommands {
     Identifier { readcap: ImmutableReadCap },
 
     #[command(about = "Print human-readable information about the Read Cap")]
-    Info {
-        readcap: ImmutableReadCap,
-    },
+    Info { readcap: ImmutableReadCap },
 }
 
 #[derive(Subcommand)]

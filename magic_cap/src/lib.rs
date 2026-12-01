@@ -220,10 +220,10 @@ use sha2::Sha256;
 use tracing::{debug, error, info, trace};
 
 use std::any::Any;
+use std::collections::HashMap;
 use std::convert::Into;
 use std::convert::TryInto;
 use std::fmt::{Display, Formatter};
-use std::collections::HashMap;
 use std::io::prelude::*;
 
 use err::MagicCapError;
@@ -1436,7 +1436,10 @@ struct EncryptionContext {
 
 impl EncryptionContext {
     /// Create a new encryptor with a fresh, random key
-    pub fn new(blocksize: usize, private_properties: HashMap<String, String>) -> Result<Self, MagicCapError> {
+    pub fn new(
+        blocksize: usize,
+        private_properties: HashMap<String, String>,
+    ) -> Result<Self, MagicCapError> {
         let mut key_bytes = [0u8; 16];
         getrandom::fill(&mut key_bytes)?;
         let iv = [0u8; 16]; // 16 bytes of 0's
@@ -1483,7 +1486,9 @@ impl EncryptionContext {
 
         fill_empty_merkle_leaves(&mut merkle_leaves);
 
-        let hidden_metadata = SecretImmutableMetadata { data: melf.private_properties };
+        let hidden_metadata = SecretImmutableMetadata {
+            data: melf.private_properties,
+        };
 
         // encrypt some of the metadata
         let metadata_key = derive_key(&melf.key_bytes, "magic-cap-metadata-0");
