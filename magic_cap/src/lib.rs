@@ -192,8 +192,8 @@
 //!
 
 mod catalog;
-pub mod mutable; // FIXME TODO do we actually want to export everything??
 pub mod err;
+pub mod mutable; // FIXME TODO do we actually want to export everything??
 // TODO: think: this is really only "pub" for examples/hash.rs .. make it private again?
 pub mod tahoe;
 
@@ -208,7 +208,6 @@ pub use catalog::{
     ImmutableCatalog, ImmutableDirectoryCatalog, ImmutableIdentifier, ImmutablePublisher,
     ImmutableWebCatalog, add_identifier, connect_catalog, connect_publisher,
 };
-
 
 // why can't we use KeyInit ?!
 use aes::cipher::{KeyIvInit, StreamCipher, StreamCipherSeek};
@@ -518,7 +517,6 @@ impl ImmutableReadCap {
         derive_key(&self.key, purpose)
     }
 }
-
 
 pub fn derive_key(key_bytes: &[u8; 16], purpose: &str) -> TahoeAesCtr {
     let iv = [0x0u8; 16]; // 16 bytes of 0's

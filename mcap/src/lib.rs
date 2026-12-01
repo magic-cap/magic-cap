@@ -99,12 +99,12 @@
 use tracing::debug;
 
 use magic_cap::err::MagicCapError;
+use magic_cap::mutable::{MutableReadCap, MutableWriteCap};
 /// Functions that implement the core CLI commands
 use magic_cap::{
     Immutable, ImmutableBuilder, ImmutableCatalog, ImmutableDirectoryCatalog, ImmutableIdentifier,
     ImmutablePublisher, ImmutableReadCap, ImmutableVerifier, ImmutableVerifyCap, ReadCap,
 };
-use magic_cap::mutable::{MutableWriteCap, MutableReadCap};
 use std::io::prelude::*;
 use std::path::{Path, PathBuf};
 
@@ -141,8 +141,6 @@ impl std::str::FromStr for BothCaps {
         BothCaps::try_from(s)
     }
 }
-
-
 
 /// Implementation of "mcap encrypt"
 /// This is the top level function for easy use of this crate by applications or other libraries.
@@ -243,7 +241,7 @@ pub fn main_decrypt(
         BothCaps::Mutable(mutcap) => {
             let mut dht = magic_cap::mutable::MutablePublisher::connect_mainline()?;
             dht.get(&mutcap)?.clone()
-        },
+        }
         BothCaps::Immutable(cap) => cap.clone(),
     };
     let id: ImmutableIdentifier = ImmutableIdentifier::from(&readcap);
@@ -519,9 +517,11 @@ pub fn main_anthology_list(
     ))
 }
 
-
 /// "mcap mutable create"
-pub fn main_mutable_create(readcap: &ImmutableReadCap, private_only: bool) -> Result<(), MagicCapError> {
+pub fn main_mutable_create(
+    readcap: &ImmutableReadCap,
+    private_only: bool,
+) -> Result<(), MagicCapError> {
     let mut publisher = magic_cap::mutable::MutablePublisher::connect_mainline()?;
     let writecap = publisher.create(readcap)?;
     if private_only {
@@ -534,14 +534,15 @@ pub fn main_mutable_create(readcap: &ImmutableReadCap, private_only: bool) -> Re
     Ok(())
 }
 
-
 /// "mcap mutable update"
-pub fn main_mutable_update(mutable: &MutableWriteCap, readcap: &ImmutableReadCap) -> Result<(), MagicCapError> {
+pub fn main_mutable_update(
+    mutable: &MutableWriteCap,
+    readcap: &ImmutableReadCap,
+) -> Result<(), MagicCapError> {
     let publisher = magic_cap::mutable::MutablePublisher::connect_mainline()?;
     mutable.update(&publisher, readcap)?;
     Ok(())
 }
-
 
 /// "mcap mutable show"
 pub fn main_mutable_show(mutable: &MutableWriteCap) -> Result<(), MagicCapError> {
@@ -552,7 +553,6 @@ pub fn main_mutable_show(mutable: &MutableWriteCap) -> Result<(), MagicCapError>
 
     Ok(())
 }
-
 
 // okay, thinking about this all in terms of Catalogs
 //

@@ -1,40 +1,36 @@
 #![allow(warnings)]
 
-use std::fmt::{Display, Formatter};
+use crate::ImmutableReadCap;
+use crate::err::MagicCapError;
+use crate::vec_to_array;
+use data_encoding::BASE64URL_NOPAD;
+use ed25519_dalek::VerifyingKey;
 use mainline::Dht;
 use mainline::MutableItem;
 use mainline::SigningKey;
-use ed25519_dalek::VerifyingKey;
-use crate::err::MagicCapError;
-use crate::ImmutableReadCap;
-use data_encoding::BASE64URL_NOPAD;
-use crate::vec_to_array;
+use std::fmt::{Display, Formatter};
 
 use tracing::debug;
-
 
 pub struct MutablePublisher {
     client: mainline::Dht,
 }
 
-
 #[derive(Clone, Debug)]
 /// encapsulates the write side of a Mainline DHT mutable entry
-/// (usually only one computer should ever hold this key) 
+/// (usually only one computer should ever hold this key)
 pub struct MutableWriteCap {
-    signing_key_bytes: [u8; 32],  // secret key
+    signing_key_bytes: [u8; 32], // secret key
 }
 
 #[derive(Clone, Debug)]
 /// encapsulates the read-only side of a Mainline DHT mutable entry
 pub struct MutableReadCap {
-    public_key_bytes: [u8; 32],  // public key, paired to MutableWriteCap.signing_key_bytes
+    public_key_bytes: [u8; 32], // public key, paired to MutableWriteCap.signing_key_bytes
 }
 
 // todo: MutableWriteCap -> MutableReadCap converter
 // todo: str -> MutableReadCap
-
-
 
 impl std::convert::TryFrom<&str> for MutableWriteCap {
     type Error = MagicCapError;
@@ -45,15 +41,12 @@ impl std::convert::TryFrom<&str> for MutableWriteCap {
         }
 
         let binary_data = BASE64URL_NOPAD.decode(&uri.as_bytes()[6..])?;
-        assert_eq!(binary_data.len(), 32);  // todo: nice error
+        assert_eq!(binary_data.len(), 32); // todo: nice error
 
         let signing_key_bytes = vec_to_array(binary_data[0..32].to_vec())?;
-        Ok(MutableWriteCap{
-            signing_key_bytes,
-        })
+        Ok(MutableWriteCap { signing_key_bytes })
     }
 }
-
 
 impl std::convert::From<MutableWriteCap> for MutableReadCap {
     fn from(writable: MutableWriteCap) -> MutableReadCap {
@@ -64,7 +57,6 @@ impl std::convert::From<MutableWriteCap> for MutableReadCap {
     }
 }
 
-
 impl std::convert::From<&MutableWriteCap> for MutableReadCap {
     fn from(writable: &MutableWriteCap) -> MutableReadCap {
         let signing = SigningKey::from_bytes(&writable.signing_key_bytes);
@@ -73,7 +65,6 @@ impl std::convert::From<&MutableWriteCap> for MutableReadCap {
         }
     }
 }
-
 
 impl std::convert::TryFrom<&str> for MutableReadCap {
     type Error = MagicCapError;
@@ -84,12 +75,10 @@ impl std::convert::TryFrom<&str> for MutableReadCap {
         }
 
         let binary_data = BASE64URL_NOPAD.decode(&uri.as_bytes()[6..])?;
-        assert_eq!(binary_data.len(), 32);  // todo: nice error
+        assert_eq!(binary_data.len(), 32); // todo: nice error
 
         let public_key_bytes = vec_to_array(binary_data[0..32].to_vec())?;
-        Ok(MutableReadCap{
-            public_key_bytes,
-        })
+        Ok(MutableReadCap { public_key_bytes })
     }
 }
 
@@ -109,7 +98,6 @@ impl Display for MutableReadCap {
     }
 }
 
-
 impl std::str::FromStr for MutableWriteCap {
     type Err = MagicCapError;
 
@@ -118,8 +106,6 @@ impl std::str::FromStr for MutableWriteCap {
     }
 }
 
-
-
 impl MutablePublisher {
     pub fn connect_mainline() -> Result<MutablePublisher, MagicCapError> {
         let client = Dht::client()?;
@@ -127,7 +113,10 @@ impl MutablePublisher {
         Ok(MutablePublisher { client })
     }
 
-    pub fn create(self: &mut Self, initial_value: &ImmutableReadCap) -> Result<MutableWriteCap, MagicCapError> {
+    pub fn create(
+        self: &mut Self,
+        initial_value: &ImmutableReadCap,
+    ) -> Result<MutableWriteCap, MagicCapError> {
         let value = format!("{}", initial_value);
         // todo: double-check that arbitrary bytes are sufficient for this signing key (must be, given api?)
         let mut signing_key_bytes = [0u8; 32];
@@ -139,18 +128,22 @@ impl MutablePublisher {
             None,
         );
         self.client.put_mutable(item, None)?;
-        Ok(
-            MutableWriteCap {
-                signing_key_bytes,
-            }
-        )
+        Ok(MutableWriteCap { signing_key_bytes })
     }
 
-    pub fn get(self: &mut Self, mutable: &MutableReadCap) -> Result<ImmutableReadCap, MagicCapError> {
+    pub fn get(
+        self: &mut Self,
+        mutable: &MutableReadCap,
+    ) -> Result<ImmutableReadCap, MagicCapError> {
         debug!("MutablePublisher::get()");
         let verifier = VerifyingKey::from_bytes(&mutable.public_key_bytes)?;
         debug!("MutablePublisher::get(): verifier={:?}", verifier);
-        let item = self.client.get_mutable_most_recent(verifier.as_bytes(), None).ok_or(MagicCapError::GenericError("failed to fetch mutable DHT slot".to_string()))?;
+        let item = self
+            .client
+            .get_mutable_most_recent(verifier.as_bytes(), None)
+            .ok_or(MagicCapError::GenericError(
+                "failed to fetch mutable DHT slot".to_string(),
+            ))?;
         debug!("MutablePublisher::get(): item={:?}", item);
         let capstr = String::from_utf8(item.value().to_vec())?;
         //let capstr = item.value().try_from()?;
@@ -160,17 +153,21 @@ impl MutablePublisher {
 }
 
 impl MutableWriteCap {
-    pub fn update(self: &Self, publisher: &MutablePublisher, new_value: &ImmutableReadCap) -> Result<(), MagicCapError> {
+    pub fn update(
+        self: &Self,
+        publisher: &MutablePublisher,
+        new_value: &ImmutableReadCap,
+    ) -> Result<(), MagicCapError> {
         let value = format!("{}", new_value);
         let signer = SigningKey::from_bytes(&self.signing_key_bytes);
 
-        let item = publisher.client.get_mutable_most_recent(signer.verifying_key().as_bytes(), None).ok_or(MagicCapError::GenericError("failed to get current value of mutable".to_string()))?;
-        let newitem = MutableItem::new(
-            signer,
-            value.as_bytes(),
-            item.seq() + 1,
-            None,
-        );
+        let item = publisher
+            .client
+            .get_mutable_most_recent(signer.verifying_key().as_bytes(), None)
+            .ok_or(MagicCapError::GenericError(
+                "failed to get current value of mutable".to_string(),
+            ))?;
+        let newitem = MutableItem::new(signer, value.as_bytes(), item.seq() + 1, None);
         publisher.client.put_mutable(newitem, None)?;
         Ok(())
     }
