@@ -2,6 +2,7 @@ use magic_cap::{Immutable, ImmutableBuilder, ReadCap, err::MagicCapError};
 use std::any::Any;
 use std::boxed::Box;
 use std::io::{Cursor, Write};
+use std::collections::HashMap;
 
 // NB: using ImmutableBuilder directly is fairly low-level and most
 // users will be happier to use Publisher
@@ -13,7 +14,7 @@ fn main() -> Result<(), MagicCapError> {
     // Create an encrypted immutable + associated ReadCap.
     // We're using "Vec<u8>" as a Write implementation here, but it
     // could be a File or Stdout).
-    let mut cryptor = ImmutableBuilder::new(4096, ciphertext, None)?;
+    let mut cryptor = ImmutableBuilder::new(4096, ciphertext, None, HashMap::new())?;
     let _written_amount = cryptor.write(&plaintext)?;
     // .write() may be called any number of times with any size data
     let (cap, ciphertext) = cryptor.done()?;
