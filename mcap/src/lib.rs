@@ -99,15 +99,15 @@
 use tracing::debug;
 
 use magic_cap::err::MagicCapError;
+use magic_cap::mutable::MutableWriteCap;
 /// Functions that implement the core CLI commands
 use magic_cap::{
     Immutable, ImmutableBuilder, ImmutableCatalog, ImmutableDirectoryCatalog, ImmutableIdentifier,
     ImmutablePublisher, ImmutableReadCap, ImmutableVerifier, ImmutableVerifyCap, ReadCap,
 };
-use magic_cap::mutable::MutableWriteCap;
+use std::collections::HashMap;
 use std::io::prelude::*;
 use std::path::{Path, PathBuf};
-use std::collections::HashMap;
 
 use walkdir::WalkDir;
 
@@ -133,7 +133,11 @@ pub fn main_encrypt(
 
     // TODO FIXME: can we use HashMap<str, str>??
     let mut meta: HashMap<String, String> = HashMap::new();
-    let basename: &str = plain_text.file_name().map(|v| v.to_str()).flatten().unwrap_or("unknown");
+    let basename: &str = plain_text
+        .file_name()
+        .map(|v| v.to_str())
+        .flatten()
+        .unwrap_or("unknown");
     meta.insert("suggested-filename".to_string(), basename.to_string());
 
     let mut cryptor: ImmutableBuilder = publisher.insert(blocksize, meta)?;
@@ -337,7 +341,6 @@ pub fn main_debug_info(
     readcap: &ImmutableReadCap,
     catalogs: &mut Vec<Box<dyn ImmutableCatalog<'_>>>,
 ) -> Result<(), MagicCapError> {
-
     for catalog in catalogs {
         let id: ImmutableIdentifier = (readcap).into();
         if let Ok(imm) = catalog.load(&id) {
@@ -354,7 +357,9 @@ pub fn main_debug_info(
             return Ok(());
         }
     }
-    Err(MagicCapError::GenericError("Couldn't find cap in any catalog".to_string()))
+    Err(MagicCapError::GenericError(
+        "Couldn't find cap in any catalog".to_string(),
+    ))
 }
 
 pub struct AnthologyEntry {
@@ -392,7 +397,9 @@ pub fn main_anthology_create(directory: &Path) -> Result<(), MagicCapError> {
             let entrymeta = HashMap::new();
             // don't really need "suggested-filename" here because anthology already has the entry name
             // todo: but mime-type would be nice!
-            let mut builder = catalog.insert(4096, entrymeta).expect("Creating catalog entry");
+            let mut builder = catalog
+                .insert(4096, entrymeta)
+                .expect("Creating catalog entry");
             let mut path: std::path::PathBuf = directory.to_path_buf();
             path.push(p.file_name());
             let mut plaintext = std::io::BufReader::new(std::fs::File::open(path.clone()).unwrap());
@@ -457,7 +464,6 @@ pub fn main_anthology_list(
     ))
 }
 
-
 /// "mcap mutable create"
 pub fn main_mutable_create(readcap: &ImmutableReadCap) -> Result<(), MagicCapError> {
     let mut publisher = magic_cap::mutable::MutablePublisher::connect_mainline()?;
@@ -466,14 +472,15 @@ pub fn main_mutable_create(readcap: &ImmutableReadCap) -> Result<(), MagicCapErr
     Ok(())
 }
 
-
 /// "mcap mutable update"
-pub fn main_mutable_update(mutable: &MutableWriteCap, readcap: &ImmutableReadCap) -> Result<(), MagicCapError> {
+pub fn main_mutable_update(
+    mutable: &MutableWriteCap,
+    readcap: &ImmutableReadCap,
+) -> Result<(), MagicCapError> {
     let publisher = magic_cap::mutable::MutablePublisher::connect_mainline()?;
     mutable.update(&publisher, readcap)?;
     Ok(())
 }
-
 
 /// "mcap mutable show"
 pub fn main_mutable_show(mutable: &MutableWriteCap) -> Result<(), MagicCapError> {
@@ -483,7 +490,6 @@ pub fn main_mutable_show(mutable: &MutableWriteCap) -> Result<(), MagicCapError>
 
     Ok(())
 }
-
 
 // okay, thinking about this all in terms of Catalogs
 //

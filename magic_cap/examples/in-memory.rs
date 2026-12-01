@@ -1,7 +1,6 @@
 use magic_cap::{Immutable, ImmutableCap, ImmutableVerifyCap};
 use std::collections::HashMap;
 
-
 fn main() {
     let plaintext: Vec<u8> = "To light a candle is to cast a shadow...".into();
 

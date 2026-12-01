@@ -1,10 +1,10 @@
+use magic_cap::mutable::MutableWriteCap;
 use magic_cap::{ImmutableReadCap, connect_catalog, connect_publisher};
 use magic_cap_cli::{
     main_anthology_create, main_anthology_list, main_debug_identifier, main_debug_info,
-    main_decrypt, main_encrypt, main_export, main_reduce, main_verify, main_mutable_create,
-    main_mutable_update, main_mutable_show,
+    main_decrypt, main_encrypt, main_export, main_mutable_create, main_mutable_show,
+    main_mutable_update, main_reduce, main_verify,
 };
-use magic_cap::mutable::MutableWriteCap;
 use tracing_subscriber::FmtSubscriber;
 
 // b'\xbd\xe1\xb4\x19\xc1+\xa9\xe8\xd9h\xc6u\xe5\xea\x01'
@@ -63,9 +63,7 @@ enum DebugCommands {
     Identifier { readcap: ImmutableReadCap },
 
     #[command(about = "Print human-readable information about the Read Cap")]
-    Info {
-        readcap: ImmutableReadCap,
-    },
+    Info { readcap: ImmutableReadCap },
 }
 
 #[derive(Subcommand)]
@@ -93,7 +91,10 @@ enum MutableCommands {
     Create { readcap: ImmutableReadCap },
 
     #[command(about = "Change the contents of an existing Mutable")]
-    Update { mutable: MutableWriteCap, readcap: ImmutableReadCap },
+    Update {
+        mutable: MutableWriteCap,
+        readcap: ImmutableReadCap,
+    },
 
     #[command(about = "Printe the contents (Read Cap) of an existing Mutable")]
     Show { mutable: MutableWriteCap },
@@ -178,7 +179,7 @@ enum Commands {
     Mutable {
         #[command(subcommand)]
         command: Option<MutableCommands>,
-    }
+    },
 }
 
 /// When decrypting ciphertext, where is that ciphertext?
@@ -302,7 +303,9 @@ fn main() {
         },
         Some(Commands::Mutable { command }) => match command {
             Some(MutableCommands::Create { readcap }) => main_mutable_create(readcap),
-            Some(MutableCommands::Update { mutable, readcap }) => main_mutable_update(mutable, readcap),
+            Some(MutableCommands::Update { mutable, readcap }) => {
+                main_mutable_update(mutable, readcap)
+            }
             Some(MutableCommands::Show { mutable }) => main_mutable_show(mutable),
             None => Ok(()),
         },
