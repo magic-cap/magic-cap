@@ -182,7 +182,7 @@ enum Commands {
         command: Option<AnthologyCommands>,
     },
 
-    #[command(about = "Publish mutables on the Mainline DHT")]
+    #[command(about = "Publish mutables on the Mainline DHT", long_about = "Mutables may be updated by one computer and read (or verified)  on many other computers")]
     Mutable {
         #[command(subcommand)]
         command: Option<MutableCommands>,
