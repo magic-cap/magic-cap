@@ -40,7 +40,7 @@ We are definitely interested in your use-cases and ideas, but please ask your cr
 If you're lucky and don't want to read a lot, you can decrypt and display our example kitten picture like so:
 
 #+begin_src bash :tangle data/readme-examples.sh
-cargo run -- --catalog https://raw.githubusercontent.com/meejah/magic-cap/refs/heads/unify/kitten-catalog-published decrypt  mcap0rwedkkhZUU4LIEBS9VypVCYO6YQrVpkYhazyNtg16Kzhqt4pKhRGjXNLLEhdYG-vZ > kitten.jpeg
+cargo run -- --catalog https://raw.githubusercontent.com/meejah/magic-cap/refs/heads/main/kitten-catalog-published decrypt  mcap0rwedkkhZUU4LIEBS9VypVCYO6YQrVpkYhazyNtg16Kzhqt4pKhRGjXNLLEhdYG-vZ > kitten.jpeg
 #+end_src
 
 #+RESULTS:
