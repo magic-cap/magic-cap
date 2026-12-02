@@ -48,7 +48,7 @@ Anyone with both a Read Cap and the corresponding Data can turn it back into the
 
 Anyone with both a Verify Cap and the corresponding Data can confirm the ciphertext is correct and well-formed (but cannot see the plaintext)
 
-This allows many [use-cases](#use-case-examples), facilitating direct-to-peer since no server interaction is needed to create, transform or share Read Caps (or Verify Caps).
+This allows many [use-cases](#use-case-examples), facilitating direct peer messaging since no server interaction is needed to create, transform or share Read Caps (or Verify Caps).
 
 > [!NOTE]
 > Magic Cap is inspired by the core ideas of "capability theory" embedded in [Tahoe-LAFS](https://www.tahoe-lafs.org/).
@@ -91,7 +91,7 @@ Local Files
    : Data is stored on the file-system, with familiar permissions-based read/write access-controls
 
 HTTP ReST-like API
-   : The ``mcap publish`` sub-command can export local file-system data into a format suitable for direct access via HTTP, simulating a proof-of-concept ReST-style API that can be statically-hosted.
+   : The ``mcap export`` sub-command can export local file-system data into a format suitable for direct access via HTTP, simulating a proof-of-concept ReST-style API that can be statically-hosted.
 
 See the "[Hands-On Examples](./hands-on.md)" section for more.
 
