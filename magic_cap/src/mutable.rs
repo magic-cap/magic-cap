@@ -12,6 +12,60 @@ use std::fmt::{Display, Formatter};
 
 use tracing::debug;
 
+
+//
+// notes:
+//
+// tahoe does mutables roughly like this (high level):
+// - priv+pub keypair (RSA though gross)
+// - writekey: tagged-hash of privkey (encrypted by privkey)
+// - readkey: tagged-hash of writekey (for symmetric AES)
+// - storage-index: tagged-hash of read-key (for locating data)
+//
+// Mutable Write Cap: master secret + fingerprint
+// Mutable Read Cap: read-key + fingerprint
+// Mutable Verify Cap: storage-index + fingerprint
+//
+// fingerprint is a tagged-hash of the pubkey
+// the actual privkey isn't in the NURL seems to be stored somewhere on server? (where? why?)
+//  -> probably because "rsa privkey is too big for url" I suspect
+//
+// - we can't store more than ~1000 bytes in a DHT mutable (nodes "MAY" reject these)
+// - ...so we can't store big keys, like RSA or anything post-quantuum
+// - we CAN do some symmetric crypto with AES, and put the AES keys in the Cap though
+// - it's likely we need TWO (or three?) separately encrypted pieces in the mutable:
+//   - an Immutable Read Cap for the latest version of the data (aes key1)
+//   - an Immutable Verify Cap derived from above (aes key0)
+//   - an Immutable Read Cap for the signing key (aes key2)
+//
+// then:
+// - an Immutable Write Cap is "aes key2" + DHT signing key
+// - an Immutable Read Cap is "aes key1" + DHT public key
+// - and Immutable Verify Cap is "aes key0" + DHT public key
+//
+// Likely we can derive everything from "aes key2" as Tahoe does, basically:
+//
+// - create a DHT signing key
+// - create a random AES key ("key2") ("master symmetric key")
+// - aes key1 is tagged-hash of "key2"
+// - aes key0 is tagged-hash of "key1"
+//
+// Therefore if you know a "higher numbered" key you can derive the lower-number ones.
+// (This is good: Write Cap can derive Read Cap which can in turn derive Verify Cap)
+//
+// Q: do we need signatures?? That is, separate from what Mainline does?
+// A: probably? especially "if post-quantuum" since those keys are huge.
+//
+// Amount of data put into DHT is:
+// - Read Cap of latest version, encrypted with aes-key1
+// - Verify Cap of latest version, encrypted with aes-key0
+// - Read Cap of additional data, encrypted with aes-key2
+//    - this is where e.g. we can put a (huge) signing key
+//    - ...but do we have room for the signature in Mainline??
+//    - if we follow Tahoe, that's RSA ... so 256-*byte* signatures for 2048-bit keys?
+//    - if we use ML-DSA / Dilithium that's 2420 bytes
+
+
 pub struct MutablePublisher {
     client: mainline::Dht,
 }
