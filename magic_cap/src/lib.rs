@@ -590,6 +590,9 @@ pub struct ImmutableBuilder {
 impl ImmutableBuilder {
     /// Create a new ``ImmutableBuilder`` which will write ciphertext
     /// to ``writer`` in chunks of size ``blocksize``.
+    ///
+    /// Any provided key/values in ``private_properties`` are included
+    /// in the encrypted portion of the metadata
     pub fn new(
         blocksize: usize,
         mut writer: Box<dyn AnyWrite>,
