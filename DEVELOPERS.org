@@ -73,7 +73,7 @@ There is no automation for this!
 For example:
 
 #+begin_src sh :results output
-python decode_cap.py kitten-catalog/88/884ef78b37fd33ac3fa8f8e939ed68e8d4b35710908fddd411f4d2314cba66af mcap0rwedkkhZUU4LIEBS9VypVCYO6YQrVpkYhazyNtg16Kzhqt4pKhRGjXNLLEhdYG-vZ
+python decode_cap.py kitten-catalog/10/102fb1734d6e6a42527d246cd7226aafbb8e814fcec6d4fb48bba964d44f646a mcap0rf7EDUOBeT-UTpLQjMBfkOhcOlj3zEyMA46ha4wAoUDgMhfrAquCPfpt5WzGUCexi
 #+end_src
 
 #+RESULTS:

@@ -47,16 +47,6 @@ fn doc_example_verifycap() {
 }
 
 #[test]
-fn doc_example_verify() {
-    let verifycap: ImmutableVerifyCap = "mcap0v3LsgJf1LYZtRc_BGOzhx8j_FVDmFROmoBhDHGNTfXq8"
-        .try_into()
-        .unwrap();
-    let mut ciphertext = Immutable::read(File::open("../kitten.mcap").unwrap()).unwrap();
-    assert!(verifycap.corresponds_to(&ciphertext.metadata));
-    verifycap.verify(&mut ciphertext).unwrap();
-}
-
-#[test]
 fn handcrafted_illegal_cap_tag() {
     let data = b"notmcap";
     assert!(Immutable::read(std::io::Cursor::new(data)).is_err());

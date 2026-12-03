@@ -17,14 +17,22 @@ import subprocess
 from pathlib import Path
 
 kittens = Path("data/kittens").absolute()
-collection = Path("data/root").absolute()
-##collection = Path("kitten-catalog").absolute()
+##collection = Path("data/root").absolute()
+collection = Path("kitten-catalog").absolute()
 
 print(f"Encoding kittens in {kittens} to {collection}")
 
 caps = {}
 
-for k in os.listdir(kittens):
+ours = [
+    "bruennhilde.jpeg",
+    "cat-on-shoulder.jpeg",
+    "kittens-in-basket.jpeg",
+    "the-cook.jpeg",
+    "three-jolly-kittens.jpeg",
+]
+
+for k in ours: # os.listdir(kittens):
     p = kittens / k
     # cargo run -- encrypt --catalog data/root path/to/kitten.jpeg
     args = [
