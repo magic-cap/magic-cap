@@ -1184,9 +1184,8 @@ impl ImmutableMetadata {
     }
 
     /// parse a serialized magic-cap file enough to read the Metadata
-    /// from the end. Note the reader will **not** be positioned to the
+    /// from the end. Note the reader will be positioned to the
     /// start of the ciphertext.
-    /// There are 8 bytes of header before the ciphertext.
     pub fn read<R>(reader: &mut R) -> Result<ImmutableMetadata, MagicCapError>
     where
         R: std::io::Read + std::io::Seek,
@@ -1206,16 +1205,22 @@ impl ImmutableMetadata {
             return Err(MagicCapError::InvalidCapVersion(version));
         }
         // the offset to the metadata is at the end of the file, the last 8 bytes
-        reader.seek(std::io::SeekFrom::End(-8))?;
+        let end_of_metadata = reader.seek(std::io::SeekFrom::End(-8))?;
         // find the offset to metadata
-        let mut metadata = [0u8; 8];
-        reader.read_exact(&mut metadata)?;
-        let metadata_offset: u64 = u64::from_be_bytes(metadata);
+        let mut raw_metadata_offset = [0u8; 8];
+        reader.read_exact(&mut raw_metadata_offset)?;
+        let metadata_offset: u64 = u64::from_be_bytes(raw_metadata_offset);
 
         // read the metadata first so we know blocksize etc
         reader.seek(std::io::SeekFrom::Start(metadata_offset))?;
 
-        let metadata: ImmutableMetadata = rmp_serde::decode::from_read(reader)?;
+        // read all the metadata
+        let mut metadata = vec![0u8; (end_of_metadata - metadata_offset) as usize];
+        reader.read_exact(&mut metadata)?;
+        let metadata: ImmutableMetadata = rmp_serde::decode::from_slice(&metadata)?;
+
+        // position the reader at the start of the ciphertext
+        reader.seek(std::io::SeekFrom::Start(4 + 4))?;
         Ok(metadata)
     }
 }
@@ -1225,7 +1230,6 @@ where
     R: Read + Seek,
 {
     let meta = ImmutableMetadata::read(&mut data)?;
-    data.seek(std::io::SeekFrom::Start(4 + 4)).unwrap();
     // we have to quantize this up to the nearest block-size so that
     // we read _all_ the ciphertext, even 'garbage' / padded
     let bonus = meta.size % meta.block_size as u64;
@@ -1295,9 +1299,6 @@ impl<'a> Immutable<'a> {
         if merkle_root != metadata.ciphertext_root {
             return Err(MagicCapError::McapMetadataDiscordant());
         }
-
-        // position the reader at the start of the ciphertext
-        reader.seek(std::io::SeekFrom::Start(4 + 4))?;
 
         let mut chunks =
             Vec::with_capacity(metadata.blocks as usize * metadata.block_size as usize);
