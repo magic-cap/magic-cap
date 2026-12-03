@@ -37,30 +37,31 @@
 //!
 //! ### `mcap encrypt`
 //!
-//! General usage is `mcap encrypt --plaintext <filename> <ciphertext-filename>`.
+//! General usage is `mcap encrypt --publisher <path/to/publisher/root> <filename>`.
 //! For example:
 //!
 //! ```bash
-//!    $ mcap encrypt --plaintext kitten.jpeg kitten.mcap
-//!    mcap0r-Gshm9tyvjXDnfWpLWKMgjcK0AOdC-O12vvLW5rxeV7752pj2a2uogG4RpvMFS0g
+//!    $ mcap encrypt --publisher ./kitten-catalog/ kitten.jpeg
+//!    mcap0rf7EDUOBeT-UTpLQjMBfkOhcOlj3zEyMA46ha4wAoUDgMhfrAquCPfpt5WzGUCexi
 //! ```
 //!
 //! The string it spits out to stdout is the "Read Cap". The encrypted Data will
-//! be written to `kitten.mcap`. Later, you may decrypt them when presented together
+//! be written to the Publisher under its identifier.
+//! Later, you may decrypt them when presented together (i.e. a
+//! Catalog from that Publisher and a corresponding Read Cap).
 //!
 //! ### `mcap decrypt`
 //!
 //! Turn a Read Cap and Data back into plaintext. For example:
 //!
 //! ```bash
-//!    $ mcap decrypt --cap mcap0r-Gshm9tyvjXDnfWpLWKMgjcK0AOdC-O12vvLW5rxeV7752pj2a2uogG4RpvMFS0g --ciphertext kitten.mcap --plaintext kitten.jpeg
-//!    Wrote 306199 bytes of plaintext to "kitten.jpeg".
+//!    $ mcap decrypt --catalog ./kitten-catalog/ mcap0r-Gshm9tyvjXDnfWpLWKMgjcK0AOdC-O12vvLW5rxeV7752pj2a2uogG4RpvMFS0g >  kitten.jpeg
 //! ```
 //!
 //! You may get an error if the Read Cap does not correspond to the given ciphertext and exit-code 2.
 //!
 //! ```bash
-//!    $ mcap decrypt --cap mcap0rBX50S5FpIJQdu6cRr-bgGyxCzE9KHe46um1QcCfxn8PYZwX-X09Jv5I7vT1apgS6 --ciphertext kitten.mcap --plaintext kitten.jpeg
+//!    $ mcap decrypt --catalog ./kitten-catalog/ mcap0rBX50S5FpIJQdu6cRr-bgGyxCzE9KHe46um1QcCfxn8PYZwX-X09Jv5I7vT1apgS6
 //!    Error: Magic Cap does not correspond to Metadata hash
 //! ```
 //!
@@ -84,14 +85,14 @@
 //! Cap).
 //!
 //! ```bash
-//!    $ mcap verify --cap mcap0v-Gshm9tyvjXDnfWpLWKMgjcK0AOdC-O12vvLW5rxeV4 --ciphertext kitten.mcap
+//!    $ mcap --catalog kitten-catalog/ verify mcap0vf7EDUOBeT-UTpLQjMBfkOhcOlj3zEyMA46ha4wAoUDg
 //! ```
 //!
 //! (No output is good). An error may be printed (with exit code 2) if
 //! the Verify Cap does not correspond.
 //!
 //! ```bash
-//!    $ mcap verify --cap mcap0vBX50S5FpIJQdu6cRr-bgGyxCzE9KHe46um1QcCfxn8M --ciphertext kitten.mcap
+//!    $ mcap --catalog kitten-catalog/ verify mcap0vBX50S5FpIJQdu6cRr-bgGyxCzE9KHe46um1QcCfxn8M
 //!    Error: Magic Cap does not correspond to Metadata hash
 //! ```
 //!

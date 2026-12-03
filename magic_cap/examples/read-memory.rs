@@ -10,15 +10,15 @@ fn main() {
 
     // the readcap for "bruennhilde.jpeg"
     let readcap = ImmutableReadCap::try_from(
-        "mcap0rwedkkhZUU4LIEBS9VypVCYO6YQrVpkYhazyNtg16Kzhqt4pKhRGjXNLLEhdYG-vZ",
+        "mcap0rf7EDUOBeT-UTpLQjMBfkOhcOlj3zEyMA46ha4wAoUDgMhfrAquCPfpt5WzGUCexi",
     )
     .expect("valid readcap");
 
     // we can find corresponding Data files inside on-disk Catalogs by
     // using the "Identifier", which we can find with "mcap debug id"
     // on the command-line
-    root.push("88");
-    root.push("884ef78b37fd33ac3fa8f8e939ed68e8d4b35710908fddd411f4d2314cba66af");
+    root.push("10");
+    root.push("102fb1734d6e6a42527d246cd7226aafbb8e814fcec6d4fb48bba964d44f646a");
     let data = std::io::BufReader::new(std::fs::File::open(root).expect("find Bruennhilde"));
 
     // now we can decrypt the data into memory

@@ -1169,7 +1169,7 @@ impl ImmutableMetadata {
         b.extend_from_slice(&self.blocks.to_be_bytes());
         b.extend_from_slice(&self.block_size.to_be_bytes());
         b.extend_from_slice(&self.ciphertext_root);
-        // todo: should we hash over the secret_metadata too? (probably?)
+        b.extend_from_slice(&self._secret_metadata.ciphertext);
     }
 
     pub fn write<T>(&self, writer: &mut T) -> Result<(), MagicCapError>
