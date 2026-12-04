@@ -24,13 +24,22 @@ print(f"Encoding kittens in {kittens} to {collection}")
 
 caps = {}
 
-for k in os.listdir(kittens):
+ours = [
+    "bruennhilde.jpeg",
+    "cat-on-shoulder.jpeg",
+    "kittens-in-basket.jpeg",
+    "the-cook.jpeg",
+    "three-jolly-kittens.jpeg",
+]
+
+for k in ours: # os.listdir(kittens):
     p = kittens / k
     # cargo run -- encrypt --catalog data/root path/to/kitten.jpeg
     args = [
         "cargo", "run", "--",
-        "--catalog", collection,
-        "encrypt", p,
+        "encrypt",
+        "--publisher", collection,
+        p,
     ]
     cap = subprocess.check_output(args)
     caps[k] = cap.strip().decode("utf8")
@@ -43,11 +52,12 @@ with Path("data/kittens-anthology.txt").open("w") as f:
 
 args = [
     "cargo", "run", "--",
-    "--catalog", collection,
-    "encrypt", Path("data/kittens-anthology.txt"),
+    "encrypt",
+    "--publisher", collection,
+    Path("data/kittens-anthology.txt"),
 ]
 cap = subprocess.check_output(args)
-print("anthology: {cap}")
+print(f"anthology: {cap}")
 with open("data/kittens-anthology.txt.mcap", "w") as f:
     f.write("{}\n".format(cap))
 
@@ -55,7 +65,7 @@ print("publishing")
 shutil.rmtree("kitten-catalog-published")
 subprocess.check_output([
     "./target/debug/mcap",
-    "publish", collection, "kitten-catalog-published",
+    "export", collection, "kitten-catalog-published",
 ])
 
 

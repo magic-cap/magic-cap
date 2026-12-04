@@ -193,6 +193,7 @@
 
 mod catalog;
 pub mod err;
+pub mod mutable; // FIXME TODO do we actually want to export everything??
 // TODO: think: this is really only "pub" for examples/hash.rs .. make it private again?
 pub mod tahoe;
 
@@ -220,6 +221,7 @@ use sha2::Sha256;
 use tracing::{debug, error, info, trace};
 
 use std::any::Any;
+use std::collections::HashMap;
 use std::convert::Into;
 use std::convert::TryInto;
 use std::fmt::{Display, Formatter};
@@ -373,6 +375,7 @@ pub trait ReadCap: ImmutableVerifier {
         plaintext: Vec<u8>,
         writer: Box<dyn AnyWrite>,
         blocksize: usize,
+        private_properties: HashMap<String, String>,
     ) -> Result<ImmutableReadCap, MagicCapError>;
 }
 
@@ -583,16 +586,20 @@ pub struct ImmutableBuilder {
 impl ImmutableBuilder {
     /// Create a new ``ImmutableBuilder`` which will write ciphertext
     /// to ``writer`` in chunks of size ``blocksize``.
+    ///
+    /// Any provided key/values in ``private_properties`` are included
+    /// in the encrypted portion of the metadata
     pub fn new(
         blocksize: usize,
         mut writer: Box<dyn AnyWrite>,
         completed_f: Option<BuilderDoneCb>,
+        private_properties: HashMap<String, String>,
     ) -> Result<Self, MagicCapError> {
         writer.write_all(b"mcap")?; // 4 tag bytes at beginnging
         writer.write_all(&1u32.to_be_bytes())?; // 4-byte "version" number == 0x0001
 
         let result = Self {
-            context: EncryptionContext::new(blocksize)?,
+            context: EncryptionContext::new(blocksize, private_properties)?,
             output: writer,
             this_block: Vec::with_capacity(blocksize),
             ciphertext_bytes: 0,
@@ -600,6 +607,12 @@ impl ImmutableBuilder {
         };
         Ok(result)
     }
+
+    // todo: not really sure if this is required? why not just send in
+    // what you wanted in the new()?
+    // pub fn set_metadata(&mut self, key: String, value: String) -> () {
+    //     self.properties.insert(key, value);
+    // }
 
     /// Finalize the metadata and return the resulting [`ImmutableReadCap`].
     ///
@@ -715,8 +728,9 @@ impl ReadCap for ImmutableReadCap {
         plaintext: Vec<u8>,
         writer: Box<dyn AnyWrite>,
         blocksize: usize,
+        private_properties: HashMap<String, String>,
     ) -> Result<ImmutableReadCap, MagicCapError> {
-        let mut builder = ImmutableBuilder::new(blocksize, writer, None)?;
+        let mut builder = ImmutableBuilder::new(blocksize, writer, None, private_properties)?;
         builder.write_all(&plaintext)?;
         let (cap, _) = builder.done()?;
         Ok(cap)
@@ -1152,7 +1166,7 @@ impl ImmutableMetadata {
         b.extend_from_slice(&self.blocks.to_be_bytes());
         b.extend_from_slice(&self.block_size.to_be_bytes());
         b.extend_from_slice(&self.ciphertext_root);
-        // todo: should we hash over the secret_metadata too? (probably?)
+        b.extend_from_slice(&self._secret_metadata.ciphertext);
     }
 
     pub fn write<T>(&self, writer: &mut T) -> Result<(), MagicCapError>
@@ -1167,9 +1181,8 @@ impl ImmutableMetadata {
     }
 
     /// parse a serialized magic-cap file enough to read the Metadata
-    /// from the end. Note the reader will **not** be positioned to the
+    /// from the end. Note the reader will be positioned to the
     /// start of the ciphertext.
-    /// There are 8 bytes of header before the ciphertext.
     pub fn read<R>(reader: &mut R) -> Result<ImmutableMetadata, MagicCapError>
     where
         R: std::io::Read + std::io::Seek,
@@ -1189,16 +1202,22 @@ impl ImmutableMetadata {
             return Err(MagicCapError::InvalidCapVersion(version));
         }
         // the offset to the metadata is at the end of the file, the last 8 bytes
-        reader.seek(std::io::SeekFrom::End(-8))?;
+        let end_of_metadata = reader.seek(std::io::SeekFrom::End(-8))?;
         // find the offset to metadata
-        let mut metadata = [0u8; 8];
-        reader.read_exact(&mut metadata)?;
-        let metadata_offset: u64 = u64::from_be_bytes(metadata);
+        let mut raw_metadata_offset = [0u8; 8];
+        reader.read_exact(&mut raw_metadata_offset)?;
+        let metadata_offset: u64 = u64::from_be_bytes(raw_metadata_offset);
 
         // read the metadata first so we know blocksize etc
         reader.seek(std::io::SeekFrom::Start(metadata_offset))?;
 
-        let metadata: ImmutableMetadata = rmp_serde::decode::from_read(reader)?;
+        // read all the metadata
+        let mut metadata = vec![0u8; (end_of_metadata - metadata_offset) as usize];
+        reader.read_exact(&mut metadata)?;
+        let metadata: ImmutableMetadata = rmp_serde::decode::from_slice(&metadata)?;
+
+        // position the reader at the start of the ciphertext
+        reader.seek(std::io::SeekFrom::Start(4 + 4))?;
         Ok(metadata)
     }
 }
@@ -1208,12 +1227,11 @@ where
     R: Read + Seek,
 {
     let meta = ImmutableMetadata::read(&mut data)?;
-    data.seek(std::io::SeekFrom::Start(4 + 4)).unwrap();
     // we have to quantize this up to the nearest block-size so that
     // we read _all_ the ciphertext, even 'garbage' / padded
     let bonus = meta.size % meta.block_size as u64;
     let leftover = meta.block_size as u64 - bonus;
-    assert!((meta.size + leftover) % meta.block_size as u64 == 0);
+    assert!((meta.size + leftover).is_multiple_of(meta.block_size as u64));
     let wrapped = data.take(meta.size + leftover);
     Ok((meta, wrapped))
 }
@@ -1279,9 +1297,6 @@ impl<'a> Immutable<'a> {
             return Err(MagicCapError::McapMetadataDiscordant());
         }
 
-        // position the reader at the start of the ciphertext
-        reader.seek(std::io::SeekFrom::Start(4 + 4))?;
-
         let mut chunks =
             Vec::with_capacity(metadata.blocks as usize * metadata.block_size as usize);
         for _ in 0..metadata.blocks {
@@ -1343,6 +1358,7 @@ impl<'a> Immutable<'a> {
     pub fn encrypt<R>(
         source: R,
         blocksize: usize, // just make this u32 to match metadata?
+        private_properties: HashMap<String, String>,
     ) -> Result<(ImmutableCap, Immutable<'a>), MagicCapError>
     where
         R: Read,
@@ -1352,7 +1368,7 @@ impl<'a> Immutable<'a> {
 
         let plaintext_chunks = buf.as_slice().chunks(blocksize);
         let mut ciphertext_blocks = vec![];
-        let mut ptc = EncryptionContext::new(blocksize)?;
+        let mut ptc = EncryptionContext::new(blocksize, private_properties)?;
         // let meta = plaintext_chunks.fold(...)
         for plain in plaintext_chunks {
             let ciphertext = ptc.encrypt_block(plain)?;
@@ -1415,11 +1431,17 @@ struct EncryptionContext {
     pub datasize: usize,
     pub blocksize: usize, // todo: must match plaintext-block size, can we do that with types? Yes, you can with const generics
     pub leaves: Vec<[u8; 32]>,
+    /// for arbitrary user meta-information like "mime-type" or "suggested-filename"
+    /// (this goes in the encrypted portion of the metadata so only Magic Cap holders see it)
+    private_properties: HashMap<String, String>,
 }
 
 impl EncryptionContext {
     /// Create a new encryptor with a fresh, random key
-    pub fn new(blocksize: usize) -> Result<Self, MagicCapError> {
+    pub fn new(
+        blocksize: usize,
+        private_properties: HashMap<String, String>,
+    ) -> Result<Self, MagicCapError> {
         let mut key_bytes = [0u8; 16];
         getrandom::fill(&mut key_bytes)?;
         let iv = [0u8; 16]; // 16 bytes of 0's
@@ -1430,6 +1452,7 @@ impl EncryptionContext {
             datasize: 0,
             blocksize,
             leaves: Vec::new(),
+            private_properties,
         })
     }
 
@@ -1450,6 +1473,11 @@ impl EncryptionContext {
         Ok(buf)
     }
 
+    // todo: conceivably we _could_ provide something like this, but
+    // ... why? (why can't you just decide about your metadata up
+    // front in new() essentially)
+    // pub fn add_metadata(&mut self, &str, &str)
+
     // todo: double-check we did "all the blocks", or error?
     pub fn done(self) -> Result<(ImmutableReadCap, ImmutableMetadata), MagicCapError> {
         let mut melf = self;
@@ -1457,16 +1485,12 @@ impl EncryptionContext {
         let merkle_tree = MerkleTree::<TahoeInside>::from_leaves(&melf.leaves);
         let merkle_root = merkle_tree.root().ok_or(MagicCapError::MerkleError())?;
         let mut merkle_leaves = merkle_tree.leaves().ok_or(MagicCapError::MerkleError())?;
-        let mut realmeta = std::collections::HashMap::<String, String>::new();
 
         fill_empty_merkle_leaves(&mut merkle_leaves);
 
-        // FIXME TODO expose public API for metadata
-        // FIXME TODO proper mime-type API
-        // FIXME TODO getrid of these hard-coded things regardless of "proper" exposure
-        realmeta.insert("mime-type".to_string(), "text/plain".to_string());
-        realmeta.insert("suggested-filename".to_string(), "/etc/passwd".to_string());
-        let hidden_metadata = SecretImmutableMetadata { data: realmeta };
+        let hidden_metadata = SecretImmutableMetadata {
+            data: melf.private_properties,
+        };
 
         // encrypt some of the metadata
         let metadata_key = derive_key(&melf.key_bytes, "magic-cap-metadata-0");

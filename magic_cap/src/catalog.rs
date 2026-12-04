@@ -6,6 +6,7 @@ use crate::{
 };
 use data_encoding::HEXLOWER;
 use serde_json::Value;
+use std::collections::HashMap;
 use std::fmt;
 use std::fs::File;
 use std::io::{BufWriter, Read, Write};
@@ -37,7 +38,7 @@ pub trait ImmutablePublisher<'a> {
     fn insert(
         &mut self,
         blocksize: usize,
-        //) -> Result<ImmutableBuilder<BufWriter<File>>, MagicCapError>;
+        private_properties: HashMap<String, String>,
     ) -> Result<ImmutableBuilder, MagicCapError>;
 }
 
@@ -342,7 +343,11 @@ impl<'a> ImmutableCatalog<'a> for ImmutableWebCatalog {
 }
 
 impl<'a> ImmutablePublisher<'a> for ImmutableWebCatalog {
-    fn insert(&mut self, _blocksize: usize) -> Result<ImmutableBuilder, MagicCapError> {
+    fn insert(
+        &mut self,
+        _blocksize: usize,
+        _private_properties: HashMap<String, String>,
+    ) -> Result<ImmutableBuilder, MagicCapError> {
         Err(MagicCapError::GenericError(
             "we cannot write to Web Catalogs yet".to_string(),
         ))
@@ -374,7 +379,11 @@ impl<'a> ImmutableCatalog<'a> for ImmutableDirectoryCatalog {
 }
 
 impl<'a> ImmutablePublisher<'a> for ImmutableDirectoryCatalog {
-    fn insert(&mut self, blocksize: usize) -> Result<ImmutableBuilder, MagicCapError> {
+    fn insert(
+        &mut self,
+        blocksize: usize,
+        private_properties: HashMap<String, String>,
+    ) -> Result<ImmutableBuilder, MagicCapError> {
         // 1. (use collection-builder thing we just built)
         // 2. open an ephemeral file in <root>/INCOMING/<rnd>.mcap
         // 3. return the builder with Write to our ephemeral file
@@ -401,8 +410,12 @@ impl<'a> ImmutablePublisher<'a> for ImmutableDirectoryCatalog {
             std::fs::rename(uploaded, fname).unwrap();
         });
 
-        let builder =
-            ImmutableBuilder::new(blocksize, Box::new(bufwriter), Some(Box::new(completed)))?;
+        let builder = ImmutableBuilder::new(
+            blocksize,
+            Box::new(bufwriter),
+            Some(Box::new(completed)),
+            private_properties,
+        )?;
         Ok(builder)
     }
 }

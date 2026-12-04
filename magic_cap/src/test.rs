@@ -16,7 +16,7 @@ fn doc_example_in_memory() {
     let plaintext: Vec<u8> = "To light a candle is to cast a shadow...".into();
 
     if let Ok((ImmutableCap::Read(readcap), immutable)) =
-        Immutable::encrypt(plaintext.as_slice(), 4096)
+        Immutable::encrypt(plaintext.as_slice(), 4096, HashMap::new())
     {
         println!("Read Cap: {:?}", readcap);
 
@@ -47,16 +47,6 @@ fn doc_example_verifycap() {
 }
 
 #[test]
-fn doc_example_verify() {
-    let verifycap: ImmutableVerifyCap = "mcap0v3LsgJf1LYZtRc_BGOzhx8j_FVDmFROmoBhDHGNTfXq8"
-        .try_into()
-        .unwrap();
-    let mut ciphertext = Immutable::read(File::open("../kitten.mcap").unwrap()).unwrap();
-    assert!(verifycap.corresponds_to(&ciphertext.metadata));
-    verifycap.verify(&mut ciphertext).unwrap();
-}
-
-#[test]
 fn handcrafted_illegal_cap_tag() {
     let data = b"notmcap";
     assert!(Immutable::read(std::io::Cursor::new(data)).is_err());
@@ -79,6 +69,7 @@ fn handcrafted_filesystem_round_trip() {
         input.clone(),
         Box::new(std::io::BufWriter::new(fm)),
         blocksize as usize,
+        HashMap::new(),
     )
     .unwrap();
 
@@ -100,6 +91,7 @@ fn handcrafted_filesystem_round_trip_random_access() {
         input.clone(),
         Box::new(std::io::BufWriter::new(fm)),
         blocksize,
+        HashMap::new(),
     )
     .unwrap();
 
@@ -137,6 +129,7 @@ fn handcrafted_filesystem_round_trip_single_block() {
         input.clone(),
         Box::new(std::io::BufWriter::new(fm)),
         blocksize,
+        HashMap::new(),
     )
     .unwrap();
 
@@ -169,7 +162,7 @@ fn handcrafted_filesystem_round_trip_push_producer() {
     let cap = {
         let fm = File::create(tmp.path().join("encrypted")).unwrap();
         let bw = Box::new(std::io::BufWriter::new(fm));
-        ImmutableReadCap::encrypt(input.clone(), bw, blocksize).unwrap()
+        ImmutableReadCap::encrypt(input.clone(), bw, blocksize, HashMap::new()).unwrap()
     };
 
     std::thread::sleep(std::time::Duration::from_secs(4));
@@ -279,7 +272,7 @@ fn find_catalog_basic() {
     let mut catalog = ImmutableDirectoryCatalog::create(tmp).unwrap();
 
     let message = b"To light a candle is to cast a shadow...";
-    let mut builder = catalog.insert(4096).unwrap();
+    let mut builder = catalog.insert(4096, HashMap::new()).unwrap();
     let _written_amount = builder.write(message).unwrap();
     let (cap, _) = builder.done().unwrap();
     // note: we have to drop "writer", which is the "_" above, so it
@@ -311,12 +304,12 @@ fn round_trip_encrypted_metadata() {
 proptest! {
     #[test]
     fn encrypt_doesnt_crash(s in "\\PC+") {
-        Immutable::encrypt(s.as_bytes(), 4096).unwrap();
+        Immutable::encrypt(s.as_bytes(), 4096, HashMap::new()).unwrap();
     }
 
     #[test]
     fn round_trip(s in "\\PC+") {
-        let (cap, mut immutable) = Immutable::encrypt(s.as_bytes(), 4096).unwrap();
+        let (cap, mut immutable) = Immutable::encrypt(s.as_bytes(), 4096, HashMap::new()).unwrap();
         if let ImmutableCap::Read(readcap) = cap {
             let round = readcap.decrypt(&mut immutable).unwrap();
             assert!(s.as_bytes() == round);
@@ -327,8 +320,8 @@ proptest! {
 
     #[test]
     fn verify_fails_corrupted_ciphertext(s in "\\PC+") {
-        let (cap0, _immutable0) = Immutable::encrypt(s.as_bytes(), 4096).unwrap();
-        let (_cap1, mut immutable1) = Immutable::encrypt(s.as_bytes(), 4096).unwrap();
+        let (cap0, _immutable0) = Immutable::encrypt(s.as_bytes(), 4096, HashMap::new()).unwrap();
+        let (_cap1, mut immutable1) = Immutable::encrypt(s.as_bytes(), 4096, HashMap::new()).unwrap();
         if let ImmutableCap::Read(rcap) = cap0 {
             let rcap0 = rcap.clone();
             let vcap: ImmutableVerifyCap = rcap.into();
@@ -341,7 +334,7 @@ proptest! {
 
     #[test]
     fn test_verify(s in "\\PC+") {
-        let (cap, mut immutable) = Immutable::encrypt(s.as_bytes(), 4096).unwrap();
+        let (cap, mut immutable) = Immutable::encrypt(s.as_bytes(), 4096, HashMap::new()).unwrap();
         if let ImmutableCap::Verify(verifycap) = cap {
             assert!(verifycap.verify(&mut immutable).is_ok());
         }
@@ -350,8 +343,8 @@ proptest! {
     #[test]
     fn test_verify_fail_ciphertext(s in "\\PC+") {
         // we cannot decrypt the ciphertext
-        let (cap0, immutable0) = Immutable::encrypt(s.as_bytes(), 4096).unwrap();
-        let (_, immutable1) = Immutable::encrypt(s.as_bytes(), 4096).unwrap();
+        let (cap0, immutable0) = Immutable::encrypt(s.as_bytes(), 4096, HashMap::new()).unwrap();
+        let (_, immutable1) = Immutable::encrypt(s.as_bytes(), 4096, HashMap::new()).unwrap();
         let mut failed = Immutable {
             metadata: immutable1.metadata,
             data_provider: immutable0.data_provider,
@@ -364,8 +357,8 @@ proptest! {
     #[test]
     fn test_verify_fail_metadata(s in "\\PC+") {
         // the metadata doesn't verify
-        let (cap0, immutable0) = Immutable::encrypt(s.as_bytes(), 4096).unwrap();
-        let (_, immutable1) = Immutable::encrypt(s.as_bytes(), 4096).unwrap();
+        let (cap0, immutable0) = Immutable::encrypt(s.as_bytes(), 4096, HashMap::new()).unwrap();
+        let (_, immutable1) = Immutable::encrypt(s.as_bytes(), 4096, HashMap::new()).unwrap();
         let mut failed = Immutable {
             metadata: immutable1.metadata,
             data_provider: immutable0.data_provider,
@@ -378,7 +371,7 @@ proptest! {
     #[test]
     fn negative_test(s in "\\PC+", idx in 0usize..32usize) {
         // confirm that we REJECT an Immutable with incorrect merkle entries
-        let (cap, immutable) = Immutable::encrypt(s.as_bytes(), 4096).unwrap();
+        let (cap, immutable) = Immutable::encrypt(s.as_bytes(), 4096, HashMap::new()).unwrap();
         // corrupt some of the merkle tree
         let mut corrupt_root = immutable.metadata.ciphertext_root;
         // try inverting various pieces of the merkle tree
@@ -405,8 +398,8 @@ proptest! {
     fn wrong_mcap(s in "\\PC+") {
         // if we use the wrong mcap string against valid
         // metadata+cipherttext, it should still be an error
-        let (_, mut immutable1) = Immutable::encrypt(s.as_bytes(), 4096).unwrap();
-        let (cap2, _) = Immutable::encrypt(s.as_bytes(), 4096).unwrap();
+        let (_, mut immutable1) = Immutable::encrypt(s.as_bytes(), 4096, HashMap::new()).unwrap();
+        let (cap2, _) = Immutable::encrypt(s.as_bytes(), 4096, HashMap::new()).unwrap();
 
         // this decrypt should fail
         if let ImmutableCap::Read(readcap2) = cap2 {
@@ -434,7 +427,7 @@ proptest! {
         let mut b: Vec<u8> = vec![0; s as usize];
         b.resize(s as usize, 0u8);
         getrandom::fill(b.as_mut_slice()).unwrap();
-        let (cap, mut immutable) = Immutable::encrypt(b.as_slice(), 4096).unwrap();
+        let (cap, mut immutable) = Immutable::encrypt(b.as_slice(), 4096, HashMap::new()).unwrap();
         println!("{:?} {:?}" , immutable.metadata.size, immutable.metadata.blocks);
         assert!(immutable.metadata.size == s);
         if let ImmutableCap::Read(readcap) = cap {
@@ -452,7 +445,7 @@ proptest! {
         let mut b: Vec<u8> = vec![0; s as usize];
         b.resize(s as usize, 0u8);
         getrandom::fill(b.as_mut_slice()).unwrap();
-        let (cap, mut immutable) = Immutable::encrypt(b.as_slice(), block_size).unwrap();
+        let (cap, mut immutable) = Immutable::encrypt(b.as_slice(), block_size, HashMap::new()).unwrap();
         println!("{:?} {:?}" , immutable.metadata.size, immutable.metadata.blocks);
         assert!(immutable.metadata.size == s);
         if let ImmutableCap::Read(readcap) = cap {
@@ -470,7 +463,7 @@ proptest! {
         let mut b: Vec<u8> = vec![0; s as usize];
         b.resize(s as usize, 0u8);
         getrandom::fill(b.as_mut_slice()).unwrap();
-        let (_cap, immutable) = Immutable::encrypt(b.as_slice(), 4096).unwrap();
+        let (_cap, immutable) = Immutable::encrypt(b.as_slice(), 4096, HashMap::new()).unwrap();
         println!("{:?} {:?}" , immutable.metadata.size, immutable.metadata.blocks);
         // changing "len() > 0" to "is_empty()" breaks this test
         assert!(immutable.metadata.merkle_leaves.len() > 0);
@@ -503,7 +496,7 @@ proptest! {
         let tmp = TempDir::new()?;
 
         let fm = File::create(tmp.path().join("encrypted"))?;
-        let cap = ImmutableReadCap::encrypt(input.clone(), Box::new(std::io::BufWriter::new(fm)), blocksize as usize)?;
+        let cap = ImmutableReadCap::encrypt(input.clone(), Box::new(std::io::BufWriter::new(fm)), blocksize as usize, HashMap::new())?;
 
         let fm = File::open(tmp.path().join("encrypted"))?;
         let data = std::io::BufReader::new(fm);

@@ -40,7 +40,7 @@ We are definitely interested in your use-cases and ideas, but please ask your cr
 If you're lucky and don't want to read a lot, you can decrypt and display our example kitten picture like so:
 
 #+begin_src bash :tangle data/readme-examples.sh
-cargo run -- --catalog https://raw.githubusercontent.com/meejah/magic-cap/refs/heads/unify/kitten-catalog-published decrypt  mcap0rwedkkhZUU4LIEBS9VypVCYO6YQrVpkYhazyNtg16Kzhqt4pKhRGjXNLLEhdYG-vZ > kitten.jpeg
+cargo run -- --catalog https://raw.githubusercontent.com/meejah/magic-cap/refs/heads/main/kitten-catalog-published decrypt  mcap0rf7EDUOBeT-UTpLQjMBfkOhcOlj3zEyMA46ha4wAoUDgMhfrAquCPfpt5WzGUCexi > kitten.jpeg
 #+end_src
 
 #+RESULTS:
@@ -120,7 +120,7 @@ The mcap to unlock it is: =mcap0r3LsgJf1LYZtRc_BGOzhx8j_FVDmFROmoBhDHGNTfXq8EAnU
 If you're using "cargo" a command-line to do that is:
 
 #+begin_src sh :tangle data/readme-examples.sh
-  cargo run -- --catalog kitten-catalog/ decrypt mcap0rwedkkhZUU4LIEBS9VypVCYO6YQrVpkYhazyNtg16Kzhqt4pKhRGjXNLLEhdYG-vZ > kitten.jpeg
+  cargo run -- --catalog kitten-catalog/ decrypt mcap0rf7EDUOBeT-UTpLQjMBfkOhcOlj3zEyMA46ha4wAoUDgMhfrAquCPfpt5WzGUCexi > kitten.jpeg
 #+end_src
 
 #+RESULTS:
@@ -129,7 +129,7 @@ We have found an amazing cat picture from a public domain source[fn:1] for your 
 You could also verify that the ciphertext is correct if you only had the "verify" version of the cap:
 
 #+begin_src sh :tangle data/readme-examples.sh
-  cargo run -- --catalog kitten-catalog/ verify mcap0vwedkkhZUU4LIEBS9VypVCYO6YQrVpkYhazyNtg16Kzg
+  cargo run -- --catalog kitten-catalog/ verify mcap0vf7EDUOBeT-UTpLQjMBfkOhcOlj3zEyMA46ha4wAoUDg
 #+end_src
 
 #+RESULTS:
@@ -222,18 +222,18 @@ Instead, ciphertexts will be located relative to the root directory (specified b
 We have included an example of "Catalog" usage in this repository.
 The following Read Caps are encoded into the Catalog rooted at ``./kitten-catalog``:
 
-| mcap0rwedkkhZUU4LIEBS9VypVCYO6YQrVpkYhazyNtg16Kzhqt4pKhRGjXNLLEhdYG-vZ | bruennhilde.jpeg |
-| mcap0rm5g9eQuvsLw-WJQeOUdm8i7jbydECuFM4MOFW5zorQfOqwuE0SBssdDn-356-BM2 | cat-on-shoulder.jpeg |
-| mcap0rtNMdPi9aIxsA9bO2fFZkggvpBf8jp1CHo6dqmuGpUv_NiVaI5q_uc8bDkJf6i2h0 | kittens-in-basket.jpeg |
-| mcap0rglumX6gmP0VYEV_9zGq7p6EZydooi_2koYbH0qech9r2us90loZRuFWmGImXtMSS | the-cook.jpeg |
-| mcap0rm4GK7IU_SA7YuL-sw-TWgQCINbYUYPTLbLWvGyc4B4AaBpgYejTfaCzGzfEWBq1A | three-jolly-kittens.jpeg |
+| mcap0rf7EDUOBeT-UTpLQjMBfkOhcOlj3zEyMA46ha4wAoUDgMhfrAquCPfpt5WzGUCexi | bruennhilde.jpeg |
+| mcap0rD8Q9VpWLqNcuJzIpOFqfduJCNmVsLani3vxYSkFAsLEZYUkD4kLsvPlx1oBHN48n | cat-on-shoulder.jpeg |
+| mcap0rcPFA4BZPXjl9-9YWgl56QYQ1Wbr5JU_emwAk0scmO7g_fk2zQLPG0QdueGYkPNPG | kittens-in-basket.jpeg |
+| mcap0r8KaC7hZ_z4hkMh3j4uBGtpIPnUEPqA3MeRLugn1VYhVyjRDC80cDlFlQn7u2fabI | the-cook.jpeg |
+| mcap0rPiF-0xJIfdtMY9YEr9kxhl-XIsOXiu0RDhSrp4ALXj_WcIuCBTkraGLXgNsHT7j4 | three-jolly-kittens.jpeg |
 
 
 We can decode one of these without "knowing" which ones goes with which Read Cap.
 Note that the output goes to stdout by default.
 
 #+begin_src sh :tangle data/readme-examples.sh
-  cargo run -- --catalog kitten-catalog/ decrypt mcap0rwedkkhZUU4LIEBS9VypVCYO6YQrVpkYhazyNtg16Kzhqt4pKhRGjXNLLEhdYG-vZ > kitten.jpeg
+  cargo run -- --catalog kitten-catalog/ decrypt mcap0rf7EDUOBeT-UTpLQjMBfkOhcOlj3zEyMA46ha4wAoUDgMhfrAquCPfpt5WzGUCexi > kitten.jpeg
 #+end_src
 
 #+RESULTS:
@@ -243,7 +243,7 @@ An "Anthology" is a collection of Read Caps, itself recorded as a Read Cap.
 Here is one collecting all the above kitten pictures:
 
 #+begin_src sh :tangle data/readme-examples.sh
-  cargo run -- --catalog kitten-catalog/ anthology list mcap0r_QehbXRgvq141m9-MPS5cgNChSM-_WsS7mcBrsv8szkqjZhIxd6ifD89_sCexPhQ
+  cargo run -- --catalog kitten-catalog/ anthology list mcap0rC9uhnXpXPTyS21-weBbZk03QnG4Jy5kTBWlqqYg9O2Xw1p-c_HdChU_uv--iT7DZ
 #+end_src
 
 #+RESULTS:

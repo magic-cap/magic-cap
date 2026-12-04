@@ -31,13 +31,13 @@ rs_merkle = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
 sha2 = { workspace = true }
 thiserror = { workspace = true }
-tempfile = { workspace = true }
 reqwest = { workspace = true, features = ["blocking"] }
 url = { workspace = true }
 serde_json = { workspace = true }
 tracing = { workspace = true }
 hkdf = { workspace = true  }
 include-doc = { workspace = true }
+mainline = { workspace = true }
 
 
 [dev-dependencies]

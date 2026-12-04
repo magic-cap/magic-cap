@@ -37,30 +37,31 @@
 //!
 //! ### `mcap encrypt`
 //!
-//! General usage is `mcap encrypt --plaintext <filename> <ciphertext-filename>`.
+//! General usage is `mcap encrypt --publisher <path/to/publisher/root> <filename>`.
 //! For example:
 //!
 //! ```bash
-//!    $ mcap encrypt --plaintext kitten.jpeg kitten.mcap
-//!    mcap0r-Gshm9tyvjXDnfWpLWKMgjcK0AOdC-O12vvLW5rxeV7752pj2a2uogG4RpvMFS0g
+//!    $ mcap encrypt --publisher ./kitten-catalog/ kitten.jpeg
+//!    mcap0rf7EDUOBeT-UTpLQjMBfkOhcOlj3zEyMA46ha4wAoUDgMhfrAquCPfpt5WzGUCexi
 //! ```
 //!
 //! The string it spits out to stdout is the "Read Cap". The encrypted Data will
-//! be written to `kitten.mcap`. Later, you may decrypt them when presented together
+//! be written to the Publisher under its identifier.
+//! Later, you may decrypt them when presented together (i.e. a
+//! Catalog from that Publisher and a corresponding Read Cap).
 //!
 //! ### `mcap decrypt`
 //!
 //! Turn a Read Cap and Data back into plaintext. For example:
 //!
 //! ```bash
-//!    $ mcap decrypt --cap mcap0r-Gshm9tyvjXDnfWpLWKMgjcK0AOdC-O12vvLW5rxeV7752pj2a2uogG4RpvMFS0g --ciphertext kitten.mcap --plaintext kitten.jpeg
-//!    Wrote 306199 bytes of plaintext to "kitten.jpeg".
+//!    $ mcap decrypt --catalog ./kitten-catalog/ mcap0r-Gshm9tyvjXDnfWpLWKMgjcK0AOdC-O12vvLW5rxeV7752pj2a2uogG4RpvMFS0g >  kitten.jpeg
 //! ```
 //!
 //! You may get an error if the Read Cap does not correspond to the given ciphertext and exit-code 2.
 //!
 //! ```bash
-//!    $ mcap decrypt --cap mcap0rBX50S5FpIJQdu6cRr-bgGyxCzE9KHe46um1QcCfxn8PYZwX-X09Jv5I7vT1apgS6 --ciphertext kitten.mcap --plaintext kitten.jpeg
+//!    $ mcap decrypt --catalog ./kitten-catalog/ mcap0rBX50S5FpIJQdu6cRr-bgGyxCzE9KHe46um1QcCfxn8PYZwX-X09Jv5I7vT1apgS6
 //!    Error: Magic Cap does not correspond to Metadata hash
 //! ```
 //!
@@ -84,14 +85,14 @@
 //! Cap).
 //!
 //! ```bash
-//!    $ mcap verify --cap mcap0v-Gshm9tyvjXDnfWpLWKMgjcK0AOdC-O12vvLW5rxeV4 --ciphertext kitten.mcap
+//!    $ mcap --catalog kitten-catalog/ verify mcap0vf7EDUOBeT-UTpLQjMBfkOhcOlj3zEyMA46ha4wAoUDg
 //! ```
 //!
 //! (No output is good). An error may be printed (with exit code 2) if
 //! the Verify Cap does not correspond.
 //!
 //! ```bash
-//!    $ mcap verify --cap mcap0vBX50S5FpIJQdu6cRr-bgGyxCzE9KHe46um1QcCfxn8M --ciphertext kitten.mcap
+//!    $ mcap --catalog kitten-catalog/ verify mcap0vBX50S5FpIJQdu6cRr-bgGyxCzE9KHe46um1QcCfxn8M
 //!    Error: Magic Cap does not correspond to Metadata hash
 //! ```
 //!
@@ -99,11 +100,13 @@
 use tracing::debug;
 
 use magic_cap::err::MagicCapError;
+use magic_cap::mutable::MutableWriteCap;
 /// Functions that implement the core CLI commands
 use magic_cap::{
     Immutable, ImmutableBuilder, ImmutableCatalog, ImmutableDirectoryCatalog, ImmutableIdentifier,
     ImmutablePublisher, ImmutableReadCap, ImmutableVerifier, ImmutableVerifyCap, ReadCap,
 };
+use std::collections::HashMap;
 use std::io::prelude::*;
 use std::path::{Path, PathBuf};
 
@@ -129,45 +132,18 @@ pub fn main_encrypt(
     // <meta_offset>: <metadata>
     // 8 bytes: u64 meta_offset to start of metadata
 
-    let mut cryptor: ImmutableBuilder = publisher.insert(blocksize)?;
+    // TODO FIXME: can we use HashMap<str, str>??
+    let mut meta: HashMap<String, String> = HashMap::new();
+    let basename: &str = plain_text
+        .file_name()
+        .and_then(|v| v.to_str())
+        .unwrap_or("unknown");
+    meta.insert("suggested-filename".to_string(), basename.to_string());
+
+    let mut cryptor: ImmutableBuilder = publisher.insert(blocksize, meta)?;
 
     // todo: do we we want a way to do stdout (or maybe arbitrary
     // file) output..?
-    //
-    // (having _just_ stdout would solve this, if you redirect to a
-    // file .. and then we write the cap-string to stderr??)
-    /*
-    } else {
-        // no output file AND no catalog, so user wants ciphertext on stdout
-        let stdio = std::io::stdout(); //.lock();
-        let mut cryptor: ImmutableBuilder<std::io::Stdout> =
-            ImmutableBuilder::new(blocksize, stdio, None)?;
-
-        // FIXME: TODO: this "cryptor" is a different type than the
-        // other "cryptor", because ImmutableBuilder has its "writer"
-        // type as a generic -- so it's part of the type, and we can't
-        // have one variable that points at ImmutableBuilder<File> OR
-        // ImmutableBuilder<Stdio> .. using Box<dyn Write> gets rid of
-        // the generic, but then the "consume / un-consume" pattern on
-        // done() doesn't work .. see the "stream.rs" example for why
-
-        let mut plaintext: Vec<u8> = vec![0u8; blocksize];
-
-        let mut r = input_file.read(&mut plaintext)?;
-        while r != 0 {
-            // resize is here to remove bytes in case we don't read a block's worth of bytes
-            // XXX wait, isn't this the *first* read? I don't think we need this here!
-            plaintext.resize(r, 0);
-            let _ = cryptor.write(&plaintext)?;
-            r = input_file.read(&mut plaintext)?;
-        }
-        let (cap, _) = cryptor.done()?;
-
-        let capstr = format!("{cap}");
-        writeln!(output, "{capstr}")?;
-        return Ok(());
-    };
-     */
 
     let mut plaintext: Vec<u8> = vec![0u8; blocksize];
 
@@ -363,28 +339,27 @@ pub fn main_debug_identifier(readcap: &ImmutableReadCap) -> Result<(), MagicCapE
 /// "mcap debug info"
 pub fn main_debug_info(
     readcap: &ImmutableReadCap,
-    catalog: &Option<PathBuf>,
+    catalogs: &mut Vec<Box<dyn ImmutableCatalog<'_>>>,
 ) -> Result<(), MagicCapError> {
-    if !catalog.is_some() {
-        return Err(MagicCapError::GenericError(
-            "Need a catalog to find readcap metadata".to_string(),
-        ));
+    for catalog in catalogs {
+        let id: ImmutableIdentifier = (readcap).into();
+        if let Ok(imm) = catalog.load(&id) {
+            let meta = imm.metadata;
+            println!(" identifier: {id}");
+            println!(" block-size: {}", meta.block_size);
+            println!("      bytes: {}", meta.size);
+            println!("     blocks: {}", meta.blocks);
+            println!("encrypted metadata:");
+            let secret_meta = meta.secret_metadata(readcap);
+            for (k, v) in secret_meta.data {
+                println!("  {k:>20}: {v}");
+            }
+            return Ok(());
+        }
     }
-    let catalog = ImmutableDirectoryCatalog::create(catalog.clone().unwrap())?;
-
-    let id: ImmutableIdentifier = (readcap).into();
-    let imm = catalog.load(&id)?;
-    let meta = imm.metadata;
-    println!(" identifier: {id}");
-    println!(" block-size: {}", meta.block_size);
-    println!("      bytes: {}", meta.size);
-    println!("     blocks: {}", meta.blocks);
-    println!("encrypted metadata:");
-    let secret_meta = meta.secret_metadata(readcap);
-    for (k, v) in secret_meta.data {
-        println!("  {k:>20}: {v}");
-    }
-    Ok(())
+    Err(MagicCapError::GenericError(
+        "Couldn't find cap in any catalog".to_string(),
+    ))
 }
 
 pub struct AnthologyEntry {
@@ -397,6 +372,8 @@ pub struct AnthologyEntry {
 
 /// "mcap anthology create"
 pub fn main_anthology_create(directory: &Path) -> Result<(), MagicCapError> {
+    // FIXME TODO: this should take a Publisher, and use that not Catalog
+    // FIXME: ImmutableDirectoryCatalog::insert() shouldn't exist (Publisher only!)
     // need a catalog -- waiting for shapr's PR to "promote" it to top-level
     let mut catalog = ImmutableDirectoryCatalog::create(PathBuf::from("data/root"))?;
 
@@ -417,7 +394,12 @@ pub fn main_anthology_create(directory: &Path) -> Result<(), MagicCapError> {
         let t = p.file_type().expect("Cannot stat file");
         if t.is_file() {
             debug!("Encoding file {:?}", p.file_name());
-            let mut builder = catalog.insert(4096).expect("Creating catalog entry");
+            let entrymeta = HashMap::new();
+            // don't really need "suggested-filename" here because anthology already has the entry name
+            // todo: but mime-type would be nice!
+            let mut builder = catalog
+                .insert(4096, entrymeta)
+                .expect("Creating catalog entry");
             let mut path: std::path::PathBuf = directory.to_path_buf();
             path.push(p.file_name());
             let mut plaintext = std::io::BufReader::new(std::fs::File::open(path.clone()).unwrap());
@@ -436,8 +418,11 @@ pub fn main_anthology_create(directory: &Path) -> Result<(), MagicCapError> {
     }
 
     // refactor into its own function, probably
+    // FIXME metadata wrong
+    let mut anthmeta = HashMap::new();
+    anthmeta.insert("mime-type".to_string(), "magic-cap/anthology".to_string());
     let mut builder = catalog
-        .insert(4096)
+        .insert(4096, anthmeta)
         .expect("Create catalog anthology entry");
     for entry in anthology {
         writeln!(builder, "{} {}", entry.cap, entry.name).expect("Writing anthology entry");
@@ -477,6 +462,33 @@ pub fn main_anthology_list(
     Err(MagicCapError::GenericError(
         "Couldn't find corresponding Data".to_string(),
     ))
+}
+
+/// "mcap mutable create"
+pub fn main_mutable_create(readcap: &ImmutableReadCap) -> Result<(), MagicCapError> {
+    let mut publisher = magic_cap::mutable::MutablePublisher::connect_mainline()?;
+    let writecap = publisher.create(readcap)?;
+    println!("{}", writecap);
+    Ok(())
+}
+
+/// "mcap mutable update"
+pub fn main_mutable_update(
+    mutable: &MutableWriteCap,
+    readcap: &ImmutableReadCap,
+) -> Result<(), MagicCapError> {
+    let publisher = magic_cap::mutable::MutablePublisher::connect_mainline()?;
+    mutable.update(&publisher, readcap)?;
+    Ok(())
+}
+
+/// "mcap mutable show"
+pub fn main_mutable_show(mutable: &MutableWriteCap) -> Result<(), MagicCapError> {
+    let mut publisher = magic_cap::mutable::MutablePublisher::connect_mainline()?;
+    let cap = publisher.get(mutable)?;
+    println!("{}", cap);
+
+    Ok(())
 }
 
 // okay, thinking about this all in terms of Catalogs

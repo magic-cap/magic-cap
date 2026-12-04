@@ -1,7 +1,9 @@
+use magic_cap::mutable::MutableWriteCap;
 use magic_cap::{ImmutableReadCap, connect_catalog, connect_publisher};
 use magic_cap_cli::{
     main_anthology_create, main_anthology_list, main_debug_identifier, main_debug_info,
-    main_decrypt, main_encrypt, main_export, main_reduce, main_verify,
+    main_decrypt, main_encrypt, main_export, main_mutable_create, main_mutable_show,
+    main_mutable_update, main_reduce, main_verify,
 };
 use tracing_subscriber::FmtSubscriber;
 
@@ -61,12 +63,7 @@ enum DebugCommands {
     Identifier { readcap: ImmutableReadCap },
 
     #[command(about = "Print human-readable information about the Read Cap")]
-    Info {
-        #[arg(long)]
-        catalog: Option<PathBuf>,
-
-        readcap: ImmutableReadCap,
-    },
+    Info { readcap: ImmutableReadCap },
 }
 
 #[derive(Subcommand)]
@@ -85,6 +82,22 @@ enum AnthologyCommands {
     //Download {
     //    directory: PathBuf,
     //},
+}
+
+#[derive(Subcommand)]
+#[command(arg_required_else_help(true))]
+enum MutableCommands {
+    #[command(about = "Create a brand new Mutable")]
+    Create { readcap: ImmutableReadCap },
+
+    #[command(about = "Change the contents of an existing Mutable")]
+    Update {
+        mutable: MutableWriteCap,
+        readcap: ImmutableReadCap,
+    },
+
+    #[command(about = "Printe the contents (Read Cap) of an existing Mutable")]
+    Show { mutable: MutableWriteCap },
 }
 
 #[derive(Subcommand)]
@@ -160,6 +173,12 @@ enum Commands {
     Anthology {
         #[command(subcommand)]
         command: Option<AnthologyCommands>,
+    },
+
+    #[command(about = "Publish mutables on the Mainline DHT")]
+    Mutable {
+        #[command(subcommand)]
+        command: Option<MutableCommands>,
     },
 }
 
@@ -274,12 +293,20 @@ fn main() {
         // todo: might make sense to promote --catalog to top-level
         Some(Commands::Debug { command }) => match command {
             Some(DebugCommands::Identifier { readcap }) => main_debug_identifier(readcap),
-            Some(DebugCommands::Info { readcap, catalog }) => main_debug_info(readcap, catalog),
+            Some(DebugCommands::Info { readcap }) => main_debug_info(readcap, &mut catalogs),
             None => Ok(()),
         },
         Some(Commands::Anthology { command }) => match command {
             Some(AnthologyCommands::Create { directory }) => main_anthology_create(directory),
             Some(AnthologyCommands::List { readcap }) => main_anthology_list(&catalogs, readcap),
+            None => Ok(()),
+        },
+        Some(Commands::Mutable { command }) => match command {
+            Some(MutableCommands::Create { readcap }) => main_mutable_create(readcap),
+            Some(MutableCommands::Update { mutable, readcap }) => {
+                main_mutable_update(mutable, readcap)
+            }
+            Some(MutableCommands::Show { mutable }) => main_mutable_show(mutable),
             None => Ok(()),
         },
         None => Ok(()),

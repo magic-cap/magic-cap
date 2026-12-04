@@ -57,7 +57,7 @@ Thus you'll want to include `--catalog ./kitten-catalog` for most commands.
 (You can find a list of Read Caps encoded in this Catalog in the top-level README.org)
 
 ```bash
-$ cargo run -- --catalog ./kitten-catalog decrypt mcap0rwedkkhZUU4LIEBS9VypVCYO6YQrVpkYhazyNtg16Kzhqt4pKhRGjXNLLEhdYG-vZ > brunnhilde.jpeg
+$ cargo run -- --catalog ./kitten-catalog decrypt mcap0rf7EDUOBeT-UTpLQjMBfkOhcOlj3zEyMA46ha4wAoUDgMhfrAquCPfpt5WzGUCexi brunnhilde.jpeg
 $ display brunnhilde.jpeg
 ```
 
@@ -66,8 +66,8 @@ If this Data doesn't correspond to the Magic Cap, no decryption takes place.
 
 > [!TIP]
 > Explore the `kitten-catalog/` subdirectory: items are named according to their Identifier or Locator.
-> Find the Locator for a Read Cap like so: ``cargo run -- debug locator mcap0rwedkkhZUU4LIEBS9VypVCYO6YQrVpkYhazyNtg16Kzhqt4pKhRGjXNLLEhdYG-vZ``
-> Then see the Data with ``hexdump -C ./kitten-catalog/88/884ef78b37fd33ac3fa8f8e939ed68e8d4b35710908fddd411f4d2314cba66af``.
+> Find the Locator for a Read Cap like so: ``cargo run -- debug locator mcap0rf7EDUOBeT-UTpLQjMBfkOhcOlj3zEyMA46ha4wAoUDgMhfrAquCPfpt5WzGUCexi
+> Then see the Data with ``hexdump -C ./kitten-catalog/10/102fb1734d6e6a42527d246cd7226aafbb8e814fcec6d4fb48bba964d44f646a``.
 
 
 ## Verification
@@ -75,15 +75,15 @@ If this Data doesn't correspond to the Magic Cap, no decryption takes place.
 We can turn the above Magic Cap into a less-powerful Verify Cap:
 
 ```bash
-$ cargo run -- reduce mcap0r3LsgJf1LYZtRc_BGOzhx8j_FVDmFROmoBhDHGNTfXq8EAnU9NkykdwXfOg6VdQ7v
-mcap0v3LsgJf1LYZtRc_BGOzhx8j_FVDmFROmoBhDHGNTfXq8
+$ cargo run -- reduce mcap0rf7EDUOBeT-UTpLQjMBfkOhcOlj3zEyMA46ha4wAoUDgMhfrAquCPfpt5WzGUCexi
+mcap0vf7EDUOBeT-UTpLQjMBfkOhcOlj3zEyMA46ha4wAoUDg
 ```
 
-This Verify Cap (``mcap0v3LsgJf1LYZtRc_BGOzhx8j_FVDmFROmoBhDHGNTfXq8``) cannot decrypt ``kitten.mcap`` but can verify that all the ciphertext is there, and valid.
+This Verify Cap (``mcap0vf7EDUOBeT-UTpLQjMBfkOhcOlj3zEyMA46ha4wAoUDg``) cannot decrypt the data but can verify that all the ciphertext is there, and valid.
 We can ask the software to do this:
 
 ```base
-$ cargo run -- verify --ciphertext kitten.mcap mcap0v3LsgJf1LYZtRc_BGOzhx8j_FVDmFROmoBhDHGNTfXq8
+$ cargo run -- --catalog kitten-catalog/ verify mcap0vf7EDUOBeT-UTpLQjMBfkOhcOlj3zEyMA46ha4wAoUDg
 $ echo $?
 0
 ```
