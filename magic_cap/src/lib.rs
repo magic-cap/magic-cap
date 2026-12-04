@@ -581,10 +581,6 @@ pub struct ImmutableBuilder {
     this_block: Vec<u8>,
     ciphertext_bytes: usize,
     completed_f: Option<BuilderDoneCb>,
-    // this is a subset of 'metadata' + 'encrypted metadata' so this
-    // is just the key/value information that ends up in the encrypted
-    // portion of the metadata
-    properties: HashMap<String, String>,
 }
 
 impl ImmutableBuilder {
@@ -608,7 +604,6 @@ impl ImmutableBuilder {
             this_block: Vec::with_capacity(blocksize),
             ciphertext_bytes: 0,
             completed_f,
-            properties: HashMap::new(),
         };
         Ok(result)
     }
