@@ -613,9 +613,11 @@ impl ImmutableBuilder {
         Ok(result)
     }
 
-    pub fn set_metadata(&mut self, key: String, value: String) -> () {
-        self.properties.insert(key, value);
-    }
+    // todo: not really sure if this is required? why not just send in
+    // what you wanted in the new()?
+    // pub fn set_metadata(&mut self, key: String, value: String) -> () {
+    //     self.properties.insert(key, value);
+    // }
 
     /// Finalize the metadata and return the resulting [`ImmutableReadCap`].
     ///
