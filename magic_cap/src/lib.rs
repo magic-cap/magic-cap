@@ -1231,7 +1231,7 @@ where
     // we read _all_ the ciphertext, even 'garbage' / padded
     let bonus = meta.size % meta.block_size as u64;
     let leftover = meta.block_size as u64 - bonus;
-    assert!((meta.size + leftover) % meta.block_size as u64 == 0);
+    assert!((meta.size + leftover).is_multiple_of(meta.block_size as u64));
     let wrapped = data.take(meta.size + leftover);
     Ok((meta, wrapped))
 }
