@@ -136,8 +136,7 @@ pub fn main_encrypt(
     let mut meta: HashMap<String, String> = HashMap::new();
     let basename: &str = plain_text
         .file_name()
-        .map(|v| v.to_str())
-        .flatten()
+        .and_then(|v| v.to_str())
         .unwrap_or("unknown");
     meta.insert("suggested-filename".to_string(), basename.to_string());
 
