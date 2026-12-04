@@ -1,9 +1,9 @@
 use criterion::{Criterion, criterion_group, criterion_main};
 use magic_cap::ImmutableBuilder;
 use std::any::Any;
+use std::collections::HashMap;
 use std::hint::black_box;
 use std::io::Write;
-use std::collections::HashMap;
 
 fn encode(block_size: usize, num_bytes: usize) {
     let mut plaintext = vec![0u8; num_bytes];
