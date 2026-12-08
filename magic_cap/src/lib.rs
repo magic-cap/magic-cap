@@ -315,6 +315,7 @@ where
             let mut this_block_bytes: Vec<u8> = self.this_block.drain(0..bs).collect();
 
             // does it correspond?
+            // todo: constant-time compare?
             let h = TahoeLeaf::hash(this_block_bytes.as_slice());
             if h != self.metadata.merkle_leaves[self.this_block_num] {
                 return Err(std::io::Error::new(
