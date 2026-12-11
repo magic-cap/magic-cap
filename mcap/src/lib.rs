@@ -103,8 +103,8 @@ use magic_cap::err::MagicCapError;
 use magic_cap::mutable::MutableWriteCap;
 /// Functions that implement the core CLI commands
 use magic_cap::{
-    Immutable, ImmutableBuilder, ImmutableCatalog, ImmutableDirectoryCatalog, ImmutableIdentifier,
-    ImmutablePublisher, ImmutableReadCap, ImmutableVerifier, ImmutableVerifyCap, ReadCap,
+    Immutable, ImmutableBuilder, ImmutableCatalog, ImmutableIdentifier, ImmutablePublisher,
+    ImmutableReadCap, ImmutableVerifier, ImmutableVerifyCap, ReadCap,
 };
 use std::collections::HashMap;
 use std::io::prelude::*;
@@ -451,7 +451,9 @@ pub fn main_anthology_list(
                     )));
                 }
             } else {
-                return Err(MagicCapError::GenericError(format!("No mime-type found")));
+                return Err(MagicCapError::GenericError(
+                    "No mime-type found".to_string(),
+                ));
             }
 
             let plaintext = readcap.decrypt(&mut anthology)?;
