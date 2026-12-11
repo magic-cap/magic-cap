@@ -420,7 +420,7 @@ pub fn main_anthology_create(directory: &Path) -> Result<(), MagicCapError> {
     // refactor into its own function, probably
     // FIXME metadata wrong
     let mut anthmeta = HashMap::new();
-    anthmeta.insert("mime-type".to_string(), "magic-cap/anthology".to_string());
+    anthmeta.insert("mime-type".to_string(), "text/magic-cap-anthology".to_string());
     let mut builder = catalog
         .insert(4096, anthmeta)
         .expect("Create catalog anthology entry");
