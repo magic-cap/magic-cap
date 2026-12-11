@@ -64,12 +64,15 @@ fn handcrafted_filesystem_round_trip() {
     let input: Vec<u8> = b"abcdef".to_vec();
     let tmp = TempDir::new().unwrap();
 
+    let mut appmeta = HashMap::new();
+    appmeta.insert("mime-type".to_owned(), "text/something-exciting".to_owned());
+    appmeta.insert("foo".to_owned(), "bar".to_owned());
     let fm = File::create(tmp.path().join("encrypted")).unwrap();
     let cap = ImmutableReadCap::encrypt(
         input.clone(),
         Box::new(std::io::BufWriter::new(fm)),
         blocksize as usize,
-        HashMap::new(),
+        appmeta.clone(),
     )
     .unwrap();
 
@@ -77,7 +80,9 @@ fn handcrafted_filesystem_round_trip() {
     let data = std::io::BufReader::new(fm);
     let mut imm2 = Immutable::read(data).unwrap();
     let plain_text = cap.decrypt(&mut imm2).unwrap();
+    let appmeta2 = imm2.metadata.secret_metadata(&cap);
     assert_eq!(input, plain_text);
+    assert_eq!(appmeta, appmeta2.data);
 }
 
 #[test]
