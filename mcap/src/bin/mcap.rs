@@ -80,7 +80,7 @@ enum AnthologyCommands {
         publisher: String,
 
         /// Encode all files in this directory of plaintext
-        directory: PathBuf
+        directory: PathBuf,
     },
 
     #[command(about = "List the contents of an Anthology")]
@@ -286,7 +286,10 @@ fn main() {
             None => Ok(()),
         },
         Some(Commands::Anthology { command }) => match command {
-            Some(AnthologyCommands::Create { publisher, directory }) => main_anthology_create(parse_publisher(publisher), directory),
+            Some(AnthologyCommands::Create {
+                publisher,
+                directory,
+            }) => main_anthology_create(parse_publisher(publisher), directory),
             Some(AnthologyCommands::List { readcap }) => main_anthology_list(&catalogs, readcap),
             None => Ok(()),
         },

@@ -375,14 +375,13 @@ pub fn main_anthology_create(
     mut publisher: Box<dyn ImmutablePublisher<'_>>,
     directory: &Path,
 ) -> Result<(), MagicCapError> {
-
     if !directory.is_dir() {
-        return Err(MagicCapError::GenericError(
-            format!(
-                "{}: not a directory",
-                directory.to_str().ok_or(MagicCapError::GenericError("cannot convert path".to_owned()))?
-            )
-        ));
+        return Err(MagicCapError::GenericError(format!(
+            "{}: not a directory",
+            directory.to_str().ok_or(MagicCapError::GenericError(
+                "cannot convert path".to_owned()
+            ))?
+        )));
     }
 
     // refactor into own function
@@ -422,7 +421,10 @@ pub fn main_anthology_create(
     // refactor into its own function, probably
     // FIXME metadata wrong
     let mut anthmeta = HashMap::new();
-    anthmeta.insert("mime-type".to_string(), "text/magic-cap-anthology".to_string());
+    anthmeta.insert(
+        "mime-type".to_string(),
+        "text/magic-cap-anthology".to_string(),
+    );
     let mut builder = publisher.insert(4096, anthmeta)?;
     for entry in anthology {
         writeln!(builder, "{} {}", entry.cap, entry.name).expect("Writing anthology entry");
@@ -432,7 +434,6 @@ pub fn main_anthology_create(
 
     Ok(())
 }
-
 
 pub fn main_anthology_list(
     catalogs: &Vec<Box<dyn ImmutableCatalog>>,
@@ -444,18 +445,13 @@ pub fn main_anthology_list(
             let secret_meta = anthology.metadata.secret_metadata(readcap);
             if let Some(mimetype) = secret_meta.data.get("mime-type") {
                 if mimetype != "text/magic-cap-anthology" {
-                    return Err(
-                        MagicCapError::GenericError(
-                            format!("Expected text/magic-cap-anthology not {}", mimetype)
-                        )
-                    );
+                    return Err(MagicCapError::GenericError(format!(
+                        "Expected text/magic-cap-anthology not {}",
+                        mimetype
+                    )));
                 }
             } else {
-                return Err(
-                    MagicCapError::GenericError(
-                        format!("No mime-type found")
-                    )
-                );
+                return Err(MagicCapError::GenericError(format!("No mime-type found")));
             }
 
             let plaintext = readcap.decrypt(&mut anthology)?;
