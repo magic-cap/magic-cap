@@ -42,7 +42,7 @@
 //!
 //! ```bash
 //!    $ mcap encrypt --publisher ./kitten-catalog/ kitten.jpeg
-//!    mcap0rf7EDUOBeT-UTpLQjMBfkOhcOlj3zEyMA46ha4wAoUDgMhfrAquCPfpt5WzGUCexi
+//!    mcap0rXlih1JRekSh4yVI5FSft-9P6hOaRH-ZSGnmbzDi04eQKJox0kDw597J3vekwhY1v
 //! ```
 //!
 //! The string it spits out to stdout is the "Read Cap". The encrypted Data will

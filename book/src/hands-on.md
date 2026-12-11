@@ -57,7 +57,7 @@ Thus you'll want to include `--catalog ./kitten-catalog` for most commands.
 (You can find a list of Read Caps encoded in this Catalog in the top-level README.org)
 
 ```bash
-$ cargo run -- --catalog ./kitten-catalog decrypt mcap0rf7EDUOBeT-UTpLQjMBfkOhcOlj3zEyMA46ha4wAoUDgMhfrAquCPfpt5WzGUCexi brunnhilde.jpeg
+$ cargo run -- --catalog ./kitten-catalog decrypt mcap0rXlih1JRekSh4yVI5FSft-9P6hOaRH-ZSGnmbzDi04eQKJox0kDw597J3vekwhY1v brunnhilde.jpeg
 $ display brunnhilde.jpeg
 ```
 
@@ -66,8 +66,8 @@ If this Data doesn't correspond to the Magic Cap, no decryption takes place.
 
 > [!TIP]
 > Explore the `kitten-catalog/` subdirectory: items are named according to their Identifier or Locator.
-> Find the Locator for a Read Cap like so: ``cargo run -- debug locator mcap0rf7EDUOBeT-UTpLQjMBfkOhcOlj3zEyMA46ha4wAoUDgMhfrAquCPfpt5WzGUCexi
-> Then see the Data with ``hexdump -C ./kitten-catalog/10/102fb1734d6e6a42527d246cd7226aafbb8e814fcec6d4fb48bba964d44f646a``.
+> Find the Locator for a Read Cap like so: ``cargo run -- debug id mcap0rXlih1JRekSh4yVI5FSft-9P6hOaRH-ZSGnmbzDi04eQKJox0kDw597J3vekwhY1v
+> Then see the Data with ``hexdump -C ./kitten-catalog/2a/2aa366f523c3e5fd2f602d8a1020932dd99714be9975d82e56d9e566a1ac9726``.
 
 
 ## Verification
@@ -75,8 +75,8 @@ If this Data doesn't correspond to the Magic Cap, no decryption takes place.
 We can turn the above Magic Cap into a less-powerful Verify Cap:
 
 ```bash
-$ cargo run -- reduce mcap0rf7EDUOBeT-UTpLQjMBfkOhcOlj3zEyMA46ha4wAoUDgMhfrAquCPfpt5WzGUCexi
-mcap0vf7EDUOBeT-UTpLQjMBfkOhcOlj3zEyMA46ha4wAoUDg
+$ cargo run -- reduce mcap0rXlih1JRekSh4yVI5FSft-9P6hOaRH-ZSGnmbzDi04eQKJox0kDw597J3vekwhY1v
+mcap0vXlih1JRekSh4yVI5FSft-9P6hOaRH-ZSGnmbzDi04eQ
 ```
 
 This Verify Cap (``mcap0vf7EDUOBeT-UTpLQjMBfkOhcOlj3zEyMA46ha4wAoUDg``) cannot decrypt the data but can verify that all the ciphertext is there, and valid.
