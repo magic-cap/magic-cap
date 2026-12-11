@@ -68,8 +68,20 @@ enum DebugCommands {
 #[derive(Subcommand)]
 #[command(arg_required_else_help(true))]
 enum AnthologyCommands {
-    #[command(about = "Create a new Anthology into a (possibly existing) Catalog")]
-    Create { directory: PathBuf },
+    #[command(about = "Create a new Anthology from a directory of plaintext")]
+    Create {
+        #[arg(
+            short = 'p',
+            long = "publisher",
+            required = true,
+            name = "PUBLISHER",
+            help = "Where to publish the Data (e.g. local catalog root directory)"
+        )]
+        publisher: String,
+
+        /// Encode all files in this directory of plaintext
+        directory: PathBuf
+    },
 
     #[command(about = "List the contents of an Anthology")]
     List { readcap: ImmutableReadCap },
@@ -274,7 +286,7 @@ fn main() {
             None => Ok(()),
         },
         Some(Commands::Anthology { command }) => match command {
-            Some(AnthologyCommands::Create { directory }) => main_anthology_create(directory),
+            Some(AnthologyCommands::Create { publisher, directory }) => main_anthology_create(parse_publisher(publisher), directory),
             Some(AnthologyCommands::List { readcap }) => main_anthology_list(&catalogs, readcap),
             None => Ok(()),
         },

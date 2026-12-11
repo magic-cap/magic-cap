@@ -371,15 +371,17 @@ pub struct AnthologyEntry {
 //pub fn create_anthology(entries: Vec<AnthologyEntry>) -> Result<dyn Read>;
 
 /// "mcap anthology create"
-pub fn main_anthology_create(directory: &Path) -> Result<(), MagicCapError> {
-    // FIXME TODO: this should take a Publisher, and use that not Catalog
-    // FIXME: ImmutableDirectoryCatalog::insert() shouldn't exist (Publisher only!)
-    // need a catalog -- waiting for shapr's PR to "promote" it to top-level
-    let mut catalog = ImmutableDirectoryCatalog::create(PathBuf::from("data/root"))?;
+pub fn main_anthology_create(
+    mut publisher: Box<dyn ImmutablePublisher<'_>>,
+    directory: &Path,
+) -> Result<(), MagicCapError> {
 
     if !directory.is_dir() {
         return Err(MagicCapError::GenericError(
-            "Anthology is not a directory".to_string(),
+            format!(
+                "{}: not a directory",
+                directory.to_str().ok_or(MagicCapError::GenericError("cannot convert path".to_owned()))?
+            )
         ));
     }
 
@@ -397,7 +399,7 @@ pub fn main_anthology_create(directory: &Path) -> Result<(), MagicCapError> {
             let entrymeta = HashMap::new();
             // don't really need "suggested-filename" here because anthology already has the entry name
             // todo: but mime-type would be nice!
-            let mut builder = catalog
+            let mut builder = publisher
                 .insert(4096, entrymeta)
                 .expect("Creating catalog entry");
             let mut path: std::path::PathBuf = directory.to_path_buf();
@@ -421,9 +423,7 @@ pub fn main_anthology_create(directory: &Path) -> Result<(), MagicCapError> {
     // FIXME metadata wrong
     let mut anthmeta = HashMap::new();
     anthmeta.insert("mime-type".to_string(), "text/magic-cap-anthology".to_string());
-    let mut builder = catalog
-        .insert(4096, anthmeta)
-        .expect("Create catalog anthology entry");
+    let mut builder = publisher.insert(4096, anthmeta)?;
     for entry in anthology {
         writeln!(builder, "{} {}", entry.cap, entry.name).expect("Writing anthology entry");
     }
@@ -433,6 +433,7 @@ pub fn main_anthology_create(directory: &Path) -> Result<(), MagicCapError> {
     Ok(())
 }
 
+
 pub fn main_anthology_list(
     catalogs: &Vec<Box<dyn ImmutableCatalog>>,
     readcap: &ImmutableReadCap,
@@ -440,8 +441,24 @@ pub fn main_anthology_list(
     let id: ImmutableIdentifier = readcap.clone().into();
     for catalog in catalogs {
         if let Ok(mut anthology) = catalog.load(&id) {
+            let secret_meta = anthology.metadata.secret_metadata(readcap);
+            if let Some(mimetype) = secret_meta.data.get("mime-type") {
+                if mimetype != "text/magic-cap-anthology" {
+                    return Err(
+                        MagicCapError::GenericError(
+                            format!("Expected text/magic-cap-anthology not {}", mimetype)
+                        )
+                    );
+                }
+            } else {
+                return Err(
+                    MagicCapError::GenericError(
+                        format!("No mime-type found")
+                    )
+                );
+            }
+
             let plaintext = readcap.decrypt(&mut anthology)?;
-            debug!("{:?}", anthology.metadata);
 
             for line in plaintext.lines().map_while(Result::ok) {
                 debug!("{:?}", line);
@@ -453,7 +470,7 @@ pub fn main_anthology_list(
                 }
                 let name = two[1];
                 let mcap = two[0];
-                println!("{name} {mcap}");
+                println!("{mcap} {name}");
             }
             return Ok(());
         }
