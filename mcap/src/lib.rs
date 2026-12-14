@@ -418,7 +418,6 @@ pub fn main_anthology_create(
     }
 
     // refactor into its own function, probably
-    // FIXME metadata wrong
     let mut anthmeta = HashMap::new();
     anthmeta.insert(
         "mime-type".to_string(),
