@@ -19,53 +19,32 @@ from pathlib import Path
 kittens = Path("data/kittens").absolute()
 ##collection = Path("data/root").absolute()
 collection = Path("kitten-catalog").absolute()
+publish_path = Path("kitten-catalog-published").absolute()
 
 print(f"Encoding kittens in {kittens} to {collection}")
 
-caps = {}
+# now with "mcap anthology" we can encode a whole directory at once,
+# and also get the anthology Magic Cap we need for the examples.
+anthology_cap = subprocess.check_output([
+    "./target/debug/mcap",
+    "anthology", "create",
+    "--publisher", "./kitten-catalog/",
+    "data/kittens",
+]).decode("utf8").strip()
+print(anthology_cap)
 
-ours = [
-    "bruennhilde.jpeg",
-    "cat-on-shoulder.jpeg",
-    "kittens-in-basket.jpeg",
-    "the-cook.jpeg",
-    "three-jolly-kittens.jpeg",
-]
-
-for k in ours: # os.listdir(kittens):
-    p = kittens / k
-    # cargo run -- encrypt --catalog data/root path/to/kitten.jpeg
-    args = [
-        "cargo", "run", "--",
-        "encrypt",
-        "--publisher", collection,
-        p,
-    ]
-    cap = subprocess.check_output(args)
-    caps[k] = cap.strip().decode("utf8")
-
-with Path("data/kittens-anthology.txt").open("w") as f:
-    for k in sorted(caps.keys()):
-        line = f"{caps[k]} {k}"
-        print(line)
-        f.write(line + "\n")
-
-args = [
-    "cargo", "run", "--",
-    "encrypt",
-    "--publisher", collection,
-    Path("data/kittens-anthology.txt"),
-]
-cap = subprocess.check_output(args)
-print(f"anthology: {cap}")
-with open("data/kittens-anthology.txt.mcap", "w") as f:
-    f.write("{}\n".format(cap))
-
-print("publishing")
-shutil.rmtree("kitten-catalog-published")
+print(f"publishing (overwriting {publish_path})")
+shutil.rmtree(publish_path)
 subprocess.check_output([
     "./target/debug/mcap",
-    "export", collection, "kitten-catalog-published",
+    "export", collection, publish_path,
 ])
 
+print("kittens:")
+subprocess.run([
+    "./target/debug/mcap",
+    "--catalog", "./kitten-catalog/",
+    "anthology", "list", anthology_cap,
+])
+print(f"anthology:\n{anthology_cap}")
 
