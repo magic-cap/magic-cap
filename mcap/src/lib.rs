@@ -100,7 +100,6 @@
 use tracing::debug;
 
 use magic_cap::err::MagicCapError;
-use magic_cap::mutable::MutableWriteCap;
 /// Functions that implement the core CLI commands
 use magic_cap::{
     Immutable, ImmutableBuilder, ImmutableCatalog, ImmutableIdentifier, ImmutablePublisher,
