@@ -104,7 +104,6 @@ enum Commands {
 
         // todo: fixme: allow adding mime-type and other metadata here
         // (e.g. encode-kittens.py does anthologies "by hand")
-
         #[arg(
             short = 'p',
             long = "publisher",
