@@ -2,8 +2,8 @@
 
 use crate::ImmutableReadCap;
 use crate::err::MagicCapError;
-use crate::vec_to_array;
 use crate::tahoe::tagged_hash;
+use crate::vec_to_array;
 use data_encoding::BASE64URL_NOPAD;
 use ed25519_dalek::VerifyingKey;
 use mainline::Dht;
@@ -208,8 +208,6 @@ use tracing::debug;
 // allows holders to verify the non-trusted server-provided public-key is the right one
 // how about the write-cap holder? do they need a fingerprint of the PRIVATE key? (check Tahoe)
 
-
-
 // publishing etc
 // - scrap the DHT stuff for now
 // - insight: "if you can write to a thing, you can update /slot/foo"
@@ -222,29 +220,28 @@ use tracing::debug;
 #[derive(Clone, Debug)]
 pub struct MutableReadCap {
     read_key: [u8; 16], // AES-CTR used to encrypt content (the Immutable Read Cap bytes)
-    verifier_hash: [u8; 32],  // tagged-hash of the public-key
+    verifier_hash: [u8; 32], // tagged-hash of the public-key
 }
-
 
 #[derive(Clone, Debug)]
 pub struct MutableWriteCap {
     ///pub reader: MutableReadCap,  // derived read-cap (could/should this be a method?)
-    write_key: [u8; 16],  // AES-CTR key used to encrypt actual private-key
-    verifier_hash: [u8; 32],  // tagged-hash of the public-key
+    write_key: [u8; 16], // AES-CTR key used to encrypt actual private-key
+    verifier_hash: [u8; 32], // tagged-hash of the public-key
 }
-
 
 impl std::convert::From<&MutableWriteCap> for MutableReadCap {
     fn from(writecap: &MutableWriteCap) -> MutableReadCap {
         let mut read_key = [0u8; 16];
-        read_key.copy_from_slice(&tagged_hash::<32>(b"mutable_writekey_to_readkey_v1", &writecap.write_key)[0..16]);
+        read_key.copy_from_slice(
+            &tagged_hash::<32>(b"mutable_writekey_to_readkey_v1", &writecap.write_key)[0..16],
+        );
         MutableReadCap {
             read_key,
             verifier_hash: writecap.verifier_hash,
         }
     }
 }
-
 
 pub trait MutablePublisher {
     fn insert_mutable(
@@ -266,12 +263,10 @@ impl std::convert::TryFrom<&str> for MutableWriteCap {
 
         let write_key = vec_to_array(binary_data[0..16].to_vec())?;
         let verifier_hash = vec_to_array(binary_data[16..].to_vec())?;
-        Ok(
-            MutableWriteCap {
-                write_key,
-                verifier_hash,
-            }
-        )
+        Ok(MutableWriteCap {
+            write_key,
+            verifier_hash,
+        })
     }
 }
 
@@ -288,12 +283,10 @@ impl std::convert::TryFrom<&str> for MutableReadCap {
 
         let read_key = vec_to_array(binary_data[0..16].to_vec())?;
         let verifier_hash = vec_to_array(binary_data[16..48].to_vec())?;
-        Ok(
-            MutableReadCap {
-                read_key,
-                verifier_hash,
-            }
-        )
+        Ok(MutableReadCap {
+            read_key,
+            verifier_hash,
+        })
     }
 }
 
