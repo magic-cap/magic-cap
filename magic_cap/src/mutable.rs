@@ -52,7 +52,7 @@ use tracing::debug;
 // - sequence number
 // - root hash R
 //   - (we want to replace "share data" with "encrypted immutable-read-cap of the actual data")
-//   - (so our ciphertext is: symmetric-encrypt the cap with read-key)
+//   - (so our ciphertext is: symmetric-encrypt the "iv || cap" with read-key)
 //   - (thus our root hash is "the tagged-hash of above ciphertext")
 // - IV (random, plaintext)
 // - signed copy of [seqnum,R,<params>]
@@ -217,6 +217,31 @@ use tracing::debug;
 // - ... i guess there's a "mutable catalog" too? or it's just trivial
 //   "None" impl for something that doesn't want to support that?
 
+// december 16, 2026 pairing
+// shae: doesn't necessarily like the idea of storing "meta stuff" on the server
+// (or at least, "the blog post" on this would start with storing everything in the cap-string)
+// ...thus motivating the "store on server" part as mere optimization
+
+
+/// needs better name. this is all the data we need about a Mutable
+/// which in Tahoe gets stored on the server
+pub struct MutableMetadata { // arg better name please
+    version: u8,  // so we can change whats in here -- version of this data (only 0 to start) .. or do we lean on 0 in "mcap0"
+    sequence_number: u64, // increases on new versions of the data
+    initialization_vector: [u8; 16],
+    share_data: [u8; 73], // AES-CTR encrypted version of "iv + ImmutableReadCap" using read_key. FIXME: correct size
+    root_hash: [u8; 32],
+    signature: [u8; (2048/8)], // RSA signature in Tahoe. this signs [seq, root_hash, iv]
+    verification_key: [u8; (2048/8)], // RSA public key in Tahoe
+    encrypted_private_key: [u8; (2048/8)],
+}
+
+
+// privacy:
+// we leak:
+//  - how many versions exist (to the server, and anyone observing a storage-index nee identifier)
+
+
 #[derive(Clone, Debug)]
 pub struct MutableReadCap {
     read_key: [u8; 16], // AES-CTR used to encrypt content (the Immutable Read Cap bytes)
@@ -230,6 +255,25 @@ pub struct MutableWriteCap {
     verifier_hash: [u8; 32], // tagged-hash of the public-key
 }
 
+#[derive(Debug)]
+pub struct MutableIdentifier {
+    storage_index: [u8; 16],
+}
+
+/// a MutableIdentifier is a tagged-hash of the read-key
+impl std::convert::From<&MutableReadCap> for MutableIdentifier {
+    fn from(readcap: &MutableReadCap) -> MutableIdentifier {
+        let mut storage_index = [0u8; 16];
+        storage_index.copy_from_slice(
+            &tagged_hash::<32>(b"mutable_readkey_to_storage_index_v1", &readcap.read_key)[0..16],
+        );
+        MutableIdentifier {
+            storage_index
+        }
+    }
+}
+
+/// a MutableReadCap is the tagged-hash of the write-key
 impl std::convert::From<&MutableWriteCap> for MutableReadCap {
     fn from(writecap: &MutableWriteCap) -> MutableReadCap {
         let mut read_key = [0u8; 16];
@@ -243,6 +287,7 @@ impl std::convert::From<&MutableWriteCap> for MutableReadCap {
     }
 }
 
+
 pub trait MutablePublisher {
     fn insert_mutable(
         &mut self,
@@ -250,6 +295,8 @@ pub trait MutablePublisher {
     ) -> Result<MutableWriteCap, MagicCapError>;
 }
 
+
+/// mutable write-cap strings look like "mcap0w{write-key}{verifier-hash}"
 impl std::convert::TryFrom<&str> for MutableWriteCap {
     type Error = MagicCapError;
 
@@ -270,6 +317,8 @@ impl std::convert::TryFrom<&str> for MutableWriteCap {
     }
 }
 
+
+/// mutable read-cap strings look like "mcap0m{read-key}{verifier-hash}"
 impl std::convert::TryFrom<&str> for MutableReadCap {
     type Error = MagicCapError;
 
@@ -290,6 +339,8 @@ impl std::convert::TryFrom<&str> for MutableReadCap {
     }
 }
 
+
+/// mutable write-cap strings look like "mcap0w{write-key}{verifier-hash}"
 impl Display for MutableWriteCap {
     fn fmt(&self, f: &mut Formatter) -> std::fmt::Result {
         let mut both = vec![];
@@ -301,6 +352,8 @@ impl Display for MutableWriteCap {
     }
 }
 
+
+/// mutable read-cap strings look like "mcap0m{read-key}{verifier-hash}"
 impl Display for MutableReadCap {
     fn fmt(&self, f: &mut Formatter) -> std::fmt::Result {
         let mut both = vec![];
@@ -312,6 +365,7 @@ impl Display for MutableReadCap {
     }
 }
 
+// for clap cli parsing
 impl std::str::FromStr for MutableWriteCap {
     type Err = MagicCapError;
 
