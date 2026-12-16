@@ -239,8 +239,9 @@ pub fn main_decrypt(
     // fetch from Mainline
     let readcap: ImmutableReadCap = match somecap {
         BothCaps::Mutable(mutcap) => {
+            todo!()/*
             let mut dht = magic_cap::mutable::MutablePublisher::connect_mainline()?;
-            dht.get(&mutcap)?.clone()
+            dht.get(&mutcap)?.clone()*/
         }
         BothCaps::Immutable(cap) => cap.clone(),
     };
@@ -300,7 +301,7 @@ pub fn main_reduce(output: &mut impl Write, cap: &str) -> Result<(), MagicCapErr
     } else if let Ok(verifycap) = ImmutableVerifyCap::try_from(cap) {
         writeln!(output, "{verifycap}")?;
     } else if let Ok(writecap) = MutableWriteCap::try_from(cap) {
-        let mutable_read_cap = MutableReadCap::from(writecap);
+        let mutable_read_cap = MutableReadCap::from(&writecap);
         writeln!(output, "{mutable_read_cap}")?;
     } else {
         writeln!(output, "Unknown kind of cap.")?;
@@ -522,6 +523,7 @@ pub fn main_mutable_create(
     readcap: &ImmutableReadCap,
     private_only: bool,
 ) -> Result<(), MagicCapError> {
+    /*
     let mut publisher = magic_cap::mutable::MutablePublisher::connect_mainline()?;
     let writecap = publisher.create(readcap)?;
     if private_only {
@@ -532,6 +534,8 @@ pub fn main_mutable_create(
         println!("  public read cap: {}", readcap);
     }
     Ok(())
+     */
+    todo!()
 }
 
 /// "mcap mutable update"
@@ -539,19 +543,17 @@ pub fn main_mutable_update(
     mutable: &MutableWriteCap,
     readcap: &ImmutableReadCap,
 ) -> Result<(), MagicCapError> {
+    /*
     let publisher = magic_cap::mutable::MutablePublisher::connect_mainline()?;
     mutable.update(&publisher, readcap)?;
     Ok(())
+     */
+    todo!()
 }
 
 /// "mcap mutable show"
 pub fn main_mutable_show(mutable: &MutableWriteCap) -> Result<(), MagicCapError> {
-    let mut publisher = magic_cap::mutable::MutablePublisher::connect_mainline()?;
-    let mcap: MutableReadCap = mutable.into();
-    let cap = publisher.get(&mcap)?;
-    println!("{}", cap);
-
-    Ok(())
+    todo!()
 }
 
 // okay, thinking about this all in terms of Catalogs
