@@ -402,6 +402,32 @@ proptest! {
     }
 
     #[test]
+    fn corrupted_leaves(s in "\\PC+", idx in 0usize..32usize) {
+        // confirm that we REJECT an Immutable with incorrect merkle leaf entries
+        let (cap, immutable) = Immutable::encrypt(s.as_bytes(), 4096).unwrap();
+        // corrupt some of the merkle tree
+        let mut corrupt_leaves = immutable.metadata.merkle_leaves.clone();
+        // try inverting various pieces of the merkle tree
+        corrupt_leaves[0][idx] = corrupt_leaves[0][idx] ^ 0xff;
+
+        let mut corrupted = Immutable{
+            metadata: ImmutableMetadata{
+                merkle_leaves: corrupt_leaves,
+                ..immutable.metadata
+            },
+            ..immutable
+        };
+
+        // this decrypt should fail, because we messed up the merkle root above
+        if let ImmutableCap::Read(readcap) = cap {
+            let round = readcap.decrypt(&mut corrupted);
+            assert!(round.is_err());
+        } else {
+            assert!(false);
+        }
+    }
+
+    #[test]
     fn wrong_mcap(s in "\\PC+") {
         // if we use the wrong mcap string against valid
         // metadata+cipherttext, it should still be an error
