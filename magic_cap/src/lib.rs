@@ -814,6 +814,7 @@ impl ReadCap for ImmutableReadCap {
         let mut plaintext: Vec<u8> = Vec::with_capacity(immutable.metadata.size as usize);
 
         // throw an error if verify fails!
+        check_merkle(&immutable.metadata)?;
         self.verify(immutable)?;
 
         // todo: streaming decryption also goes into the ReadCapability, somehow
@@ -1213,7 +1214,8 @@ where
     // we read _all_ the ciphertext, even 'garbage' / padded
     let bonus = meta.size % meta.block_size as u64;
     let leftover = meta.block_size as u64 - bonus;
-    assert!((meta.size + leftover) % meta.block_size as u64 == 0);
+    // assert!((meta.size + leftover) % meta.block_size as u64 == 0);
+    assert!((meta.size + leftover).is_multiple_of(meta.block_size as u64));
     let wrapped = data.take(meta.size + leftover);
     Ok((meta, wrapped))
 }
@@ -1269,15 +1271,7 @@ impl<'a> Immutable<'a> {
         // todo: ideally we wouldn't store any of the "empty" merkle
         // leaves on disk, and instead re-constitute them here ...
 
-        // check that the leaves correspond to the root -- does
-        // rmp_serde give us hook so that we can check on every load?
-        // (i.e. so we CAN'T load a metdata that has mismatched
-        // merkle_leaves + ciphertext_root.
-        let merkle_tree = MerkleTree::<TahoeInside>::from_leaves(&metadata.merkle_leaves);
-        let merkle_root = merkle_tree.root().ok_or(MagicCapError::MerkleError())?;
-        if merkle_root != metadata.ciphertext_root {
-            return Err(MagicCapError::McapMetadataDiscordant());
-        }
+        check_merkle(&metadata)?;
 
         // position the reader at the start of the ciphertext
         reader.seek(std::io::SeekFrom::Start(4 + 4))?;
@@ -1314,15 +1308,7 @@ impl<'a> Immutable<'a> {
         // this produces error on wrong tag, wrong version, etc.
         let metadata = ImmutableMetadata::read(&mut reader)?;
 
-        // check that the leaves correspond to the root -- does
-        // rmp_serde give us hook so that we can check on every load?
-        // (i.e. so we CAN'T load a metdata that has mismatched
-        // merkle_leaves + ciphertext_root.
-        let merkle_tree = MerkleTree::<TahoeInside>::from_leaves(&metadata.merkle_leaves);
-        let merkle_root = merkle_tree.root().ok_or(MagicCapError::MerkleError())?;
-        if merkle_root != metadata.ciphertext_root {
-            return Err(MagicCapError::McapMetadataDiscordant());
-        }
+        check_merkle(&metadata)?;
 
         // we have our metadata, now set up an on-demand reader to our
         // underlying data source
@@ -1374,6 +1360,14 @@ impl<'a> Immutable<'a> {
             },
         ))
     }
+}
+
+fn check_merkle(metadata: &ImmutableMetadata) -> Result<(), MagicCapError> {
+    let merkle_tree = MerkleTree::<TahoeInside>::from_leaves(&metadata.merkle_leaves);
+    let merkle_root = merkle_tree.root().ok_or(MagicCapError::MerkleError())?;
+    Ok(if merkle_root != metadata.ciphertext_root {
+        return Err(MagicCapError::McapMetadataDiscordant());
+    })
 }
 
 // todo: probably want something like "Into" for "plaintext" of an Immutable to convert to str, or BufReader, or ....
@@ -1456,10 +1450,10 @@ impl EncryptionContext {
         fill_empty_merkle_leaves(&mut melf.leaves);
         let merkle_tree = MerkleTree::<TahoeInside>::from_leaves(&melf.leaves);
         let merkle_root = merkle_tree.root().ok_or(MagicCapError::MerkleError())?;
-        let mut merkle_leaves = merkle_tree.leaves().ok_or(MagicCapError::MerkleError())?;
+        //let mut merkle_leaves = merkle_tree.leaves().ok_or(MagicCapError::MerkleError())?;
         let mut realmeta = std::collections::HashMap::<String, String>::new();
 
-        fill_empty_merkle_leaves(&mut merkle_leaves);
+        //fill_empty_merkle_leaves(&mut merkle_leaves);
 
         // FIXME TODO expose public API for metadata
         // FIXME TODO proper mime-type API
@@ -1476,7 +1470,7 @@ impl EncryptionContext {
             size: melf.datasize as u64,
             blocks: melf.datasize.div_ceil(melf.blocksize) as u64,
             block_size: melf.blocksize as u32,
-            merkle_leaves: merkle_leaves.clone(),
+            merkle_leaves: melf.leaves.clone(),
             ciphertext_root: merkle_root,
             _secret_metadata: Box::new(secret_metadata),
         };
@@ -1485,7 +1479,7 @@ impl EncryptionContext {
             ImmutableReadCap {
                 key: melf.key_bytes,
                 verify: ImmutableVerifyCap::from(&metadata),
-                leaves: merkle_leaves,
+                leaves: melf.leaves.clone(),
             },
             metadata,
         ))
