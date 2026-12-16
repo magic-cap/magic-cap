@@ -3,6 +3,7 @@
 use crate::ImmutableReadCap;
 use crate::err::MagicCapError;
 use crate::vec_to_array;
+use crate::tahoe::tagged_hash;
 use data_encoding::BASE64URL_NOPAD;
 use ed25519_dalek::VerifyingKey;
 use mainline::Dht;
@@ -28,22 +29,52 @@ use tracing::debug;
 //   - a malicious server may not substitute alternate plaintext
 //
 // notes:
+//  -> shae: can we effectively use Unicode as compression?
+//
+// TAHOE:
 //
 // tahoe does mutables roughly like this (high level):
-// - priv+pub keypair (RSA though gross)
-// - writekey: tagged-hash of privkey (encrypted by privkey)
-// - readkey: tagged-hash of writekey (for symmetric AES)
+// - priv+pub keypair (RSA though, yuck?)
+// - writekey: tagged-hash of privkey (ONLY USE ONCE, for the private-key encryption)
+// - readkey: tagged-hash of writekey (for symmetric AES-CTR of data)
 // - storage-index: tagged-hash of read-key (for locating data)
 //
-// Mutable Write Cap: master secret + fingerprint
-// Mutable Read Cap: read-key + fingerprint
-// Mutable Verify Cap: storage-index + fingerprint
+// private-key encrypted by writekey in AES-CTR with no IV (because only used once, private key never changes)
+// "actual data" encrypted in AES-CTR with random IV (stored nearby) key is tagged-hash of "readkey || IV"
 //
-// fingerprint is a tagged-hash of the pubkey
+// tahoe RW uri: writekey + verification key hash
+// tahoe RO uri: readkey + verification key hash
+// tahoe verify: storage-index + verification key hash
+//
+// verification key hash is a tagged-hash of the pubkey
+//
+// stored on server (tahoe storage server) (don't list everything here):
+// - sequence number
+// - root hash R
+//   - (we want to replace "share data" with "encrypted immutable-read-cap of the actual data")
+//   - (so our ciphertext is: symmetric-encrypt the cap with read-key)
+//   - (thus our root hash is "the tagged-hash of above ciphertext")
+// - IV (random, plaintext)
+// - signed copy of [seqnum,R,<params>]
+// - (encoding <params> stuff not required by us)
+// - verification key (plaintext)
+// - (some merkle trees, not required)
+// - (actual share data)
+// - signature private key (encrypted with writekey)
+//
+// read:
+// 1. tagged-hash readkey to get storage-index
+// 2. read data from storage-index
+// 3. read verification key (plaintext)
+// 4. hash ^ and compare to "verification key hash" in Cap
+// 5. read seqnum, R, <params>, signature
+// 6. verify ^ signature vs. verification key
+// 7. read ciphertext (skip: merkle tree computations, ...)
+// 8. decrypt ciphertext with read-key
+//
 // the actual privkey isn't in the NURL seems to be stored somewhere on server? (where? why?)
 //  -> probably because "rsa privkey is too big for url" I suspect
 //  -> effectively the priv/pub keys are "too big" and so we're caching them on the server
-//  -> shae: can we effectively use Unicode as compression?
 //
 // - we can't store more than ~1000 bytes in a DHT mutable (nodes "MAY" reject these)
 // - ...so we can't store big keys, like anything post-quantuum
@@ -178,27 +209,49 @@ use tracing::debug;
 // how about the write-cap holder? do they need a fingerprint of the PRIVATE key? (check Tahoe)
 
 
-pub struct MutablePublisher {
-    client: mainline::Dht,
-}
+
+// publishing etc
+// - scrap the DHT stuff for now
+// - insight: "if you can write to a thing, you can update /slot/foo"
+// - so, we can provide a like "insert_mutable()" or similar
+// - for maximum flexibility, make this optional?
+// - (i.e. a trait, so a thing can be "Catalog" or "Catalog + Publisher" or "Catalog + Publisher + MutablePublisher")
+// - ... i guess there's a "mutable catalog" too? or it's just trivial
+//   "None" impl for something that doesn't want to support that?
 
 #[derive(Clone, Debug)]
-/// encapsulates the write side of a Mainline DHT mutable entry
-/// (usually only one computer should ever hold this key)
-pub struct MutableWriteCap {
-    signing_key_bytes: [u8; 32], // secret key (doubles as DHT privkey? should derive that?)
-    // derive read_key from ^
-}
-
-#[derive(Clone, Debug)]
-/// encapsulates the read-only side of a Mainline DHT mutable entry
 pub struct MutableReadCap {
-    public_key_bytes: [u8; 32], // public key, paired to MutableWriteCap.signing_key_bytes
-    read_key: [u8; 32], // symmetric key for contents of DHT slot
+    read_key: [u8; 16], // AES-CTR used to encrypt content (the Immutable Read Cap bytes)
+    verifier_hash: [u8; 32],  // tagged-hash of the public-key
 }
 
-// todo: MutableWriteCap -> MutableReadCap converter
-// todo: str -> MutableReadCap
+
+#[derive(Clone, Debug)]
+pub struct MutableWriteCap {
+    ///pub reader: MutableReadCap,  // derived read-cap (could/should this be a method?)
+    write_key: [u8; 16],  // AES-CTR key used to encrypt actual private-key
+    verifier_hash: [u8; 32],  // tagged-hash of the public-key
+}
+
+
+impl std::convert::From<&MutableWriteCap> for MutableReadCap {
+    fn from(writecap: &MutableWriteCap) -> MutableReadCap {
+        let mut read_key = [0u8; 16];
+        read_key.copy_from_slice(&tagged_hash::<32>(b"mutable_writekey_to_readkey_v1", &writecap.write_key)[0..16]);
+        MutableReadCap {
+            read_key,
+            verifier_hash: writecap.verifier_hash,
+        }
+    }
+}
+
+
+pub trait MutablePublisher {
+    fn insert_mutable(
+        &mut self,
+        contents: &ImmutableReadCap,
+    ) -> Result<MutableWriteCap, MagicCapError>;
+}
 
 impl std::convert::TryFrom<&str> for MutableWriteCap {
     type Error = MagicCapError;
@@ -209,28 +262,16 @@ impl std::convert::TryFrom<&str> for MutableWriteCap {
         }
 
         let binary_data = BASE64URL_NOPAD.decode(&uri.as_bytes()[6..])?;
-        assert_eq!(binary_data.len(), 32); // todo: nice error
+        assert_eq!(binary_data.len(), 48); // todo: nice error
 
-        let signing_key_bytes = vec_to_array(binary_data[0..32].to_vec())?;
-        Ok(MutableWriteCap { signing_key_bytes })
-    }
-}
-
-impl std::convert::From<MutableWriteCap> for MutableReadCap {
-    fn from(writable: MutableWriteCap) -> MutableReadCap {
-        let signing = SigningKey::from_bytes(&writable.signing_key_bytes);
-        MutableReadCap {
-            public_key_bytes: signing.verifying_key().to_bytes(),
-        }
-    }
-}
-
-impl std::convert::From<&MutableWriteCap> for MutableReadCap {
-    fn from(writable: &MutableWriteCap) -> MutableReadCap {
-        let signing = SigningKey::from_bytes(&writable.signing_key_bytes);
-        MutableReadCap {
-            public_key_bytes: signing.verifying_key().to_bytes(),
-        }
+        let write_key = vec_to_array(binary_data[0..16].to_vec())?;
+        let verifier_hash = vec_to_array(binary_data[16..].to_vec())?;
+        Ok(
+            MutableWriteCap {
+                write_key,
+                verifier_hash,
+            }
+        )
     }
 }
 
@@ -243,25 +284,37 @@ impl std::convert::TryFrom<&str> for MutableReadCap {
         }
 
         let binary_data = BASE64URL_NOPAD.decode(&uri.as_bytes()[6..])?;
-        assert_eq!(binary_data.len(), 32); // todo: nice error
+        assert_eq!(binary_data.len(), 48); // todo: nice error
 
-        let public_key_bytes = vec_to_array(binary_data[0..32].to_vec())?;
-        Ok(MutableReadCap { public_key_bytes })
+        let read_key = vec_to_array(binary_data[0..16].to_vec())?;
+        let verifier_hash = vec_to_array(binary_data[16..48].to_vec())?;
+        Ok(
+            MutableReadCap {
+                read_key,
+                verifier_hash,
+            }
+        )
     }
 }
 
 impl Display for MutableWriteCap {
     fn fmt(&self, f: &mut Formatter) -> std::fmt::Result {
-        let private_key: String = BASE64URL_NOPAD.encode(&self.signing_key_bytes);
-        write!(f, "mcap0w{}", private_key)?;
+        let mut both = vec![];
+        both.extend_from_slice(&self.write_key);
+        both.extend_from_slice(&self.verifier_hash);
+        let cap: String = BASE64URL_NOPAD.encode(&both);
+        write!(f, "mcap0w{}", cap)?;
         Ok(())
     }
 }
 
 impl Display for MutableReadCap {
     fn fmt(&self, f: &mut Formatter) -> std::fmt::Result {
-        let public_key: String = BASE64URL_NOPAD.encode(&self.public_key_bytes);
-        write!(f, "mcap0m{}", public_key)?;
+        let mut both = vec![];
+        both.extend_from_slice(&self.read_key);
+        both.extend_from_slice(&self.verifier_hash);
+        let cap: String = BASE64URL_NOPAD.encode(&both);
+        write!(f, "mcap0m{}", cap)?;
         Ok(())
     }
 }
@@ -271,72 +324,5 @@ impl std::str::FromStr for MutableWriteCap {
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         MutableWriteCap::try_from(s)
-    }
-}
-
-impl MutablePublisher {
-    pub fn connect_mainline() -> Result<MutablePublisher, MagicCapError> {
-        let client = Dht::client()?;
-        debug!("connect_mainline(): {:?}", client);
-        Ok(MutablePublisher { client })
-    }
-
-    pub fn create(
-        self: &mut Self,
-        initial_value: &ImmutableReadCap,
-    ) -> Result<MutableWriteCap, MagicCapError> {
-        let value = format!("{}", initial_value);
-        // todo: double-check that arbitrary bytes are sufficient for this signing key (must be, given api?)
-        let mut signing_key_bytes = [0u8; 32];
-        getrandom::fill(&mut signing_key_bytes)?;
-        let item = MutableItem::new(
-            SigningKey::from_bytes(&signing_key_bytes),
-            &value.into_bytes(),
-            1i64, // does 0 have special meaning?
-            None,
-        );
-        self.client.put_mutable(item, None)?;
-        Ok(MutableWriteCap { signing_key_bytes })
-    }
-
-    pub fn get(
-        self: &mut Self,
-        mutable: &MutableReadCap,
-    ) -> Result<ImmutableReadCap, MagicCapError> {
-        debug!("MutablePublisher::get()");
-        let verifier = VerifyingKey::from_bytes(&mutable.public_key_bytes)?;
-        debug!("MutablePublisher::get(): verifier={:?}", verifier);
-        let item = self
-            .client
-            .get_mutable_most_recent(verifier.as_bytes(), None)
-            .ok_or(MagicCapError::GenericError(
-                "failed to fetch mutable DHT slot".to_string(),
-            ))?;
-        debug!("MutablePublisher::get(): item={:?}", item);
-        let capstr = String::from_utf8(item.value().to_vec())?;
-        //let capstr = item.value().try_from()?;
-        let readcap = ImmutableReadCap::try_from(capstr.as_str())?;
-        Ok(readcap)
-    }
-}
-
-impl MutableWriteCap {
-    pub fn update(
-        self: &Self,
-        publisher: &MutablePublisher,
-        new_value: &ImmutableReadCap,
-    ) -> Result<(), MagicCapError> {
-        let value = format!("{}", new_value);
-        let signer = SigningKey::from_bytes(&self.signing_key_bytes);
-
-        let item = publisher
-            .client
-            .get_mutable_most_recent(signer.verifying_key().as_bytes(), None)
-            .ok_or(MagicCapError::GenericError(
-                "failed to get current value of mutable".to_string(),
-            ))?;
-        let newitem = MutableItem::new(signer, value.as_bytes(), item.seq() + 1, None);
-        publisher.client.put_mutable(newitem, None)?;
-        Ok(())
     }
 }
