@@ -179,7 +179,7 @@ pub fn main_decrypt(
         Box::new(std::io::stdout()) as Box<dyn Write>
     };
 
-    let id: ImmutableIdentifier = readcap.into();
+    let id: ImmutableIdentifier = ImmutableIdentifier::from(readcap);
 
     for catalog in catalogs {
         if let Ok(mut imm) = catalog.stream(&id) {
