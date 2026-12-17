@@ -608,12 +608,6 @@ impl ImmutableBuilder {
         Ok(result)
     }
 
-    // todo: not really sure if this is required? why not just send in
-    // what you wanted in the new()?
-    // pub fn set_metadata(&mut self, key: String, value: String) -> () {
-    //     self.properties.insert(key, value);
-    // }
-
     /// Finalize the metadata and return the resulting [`ImmutableReadCap`].
     ///
     /// No more data may be written after this (as this instance is
@@ -1465,11 +1459,6 @@ impl EncryptionContext {
         self.leaves.push(TahoeLeaf::hash(buf.as_slice()));
         Ok(buf)
     }
-
-    // todo: conceivably we _could_ provide something like this, but
-    // ... why? (why can't you just decide about your metadata up
-    // front in new() essentially)
-    // pub fn add_metadata(&mut self, &str, &str)
 
     // todo: double-check we did "all the blocks", or error?
     pub fn done(self) -> Result<(ImmutableReadCap, ImmutableMetadata), MagicCapError> {
