@@ -13,7 +13,7 @@ fn main() {
     // to load something, we need a ReadCap from somewhere; here we
     // choose our favourite kitten from the README.org example catalog
     let bruennhilde = ImmutableReadCap::try_from(
-        "mcap0rTDDL618penLGr1UcWqpSK6aTm7ZaDuLffE5CJkFCczHjDrO-pk8s2j3D7Ut6BMgr",
+        "mcap0rXlih1JRekSh4yVI5FSft-9P6hOaRH-ZSGnmbzDi04eQKJox0kDw597J3vekwhY1v",
     )
     .expect("valid Magic Cap");
 

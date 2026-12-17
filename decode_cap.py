@@ -89,10 +89,12 @@ def decode_readcap(data_fname, capstr):
     #   - total blocks (u64)
     #   - block size (u32)
     #   - 32 bytes of ciphertext / merkle root
+    #   - arbitrary amount of secret metadata (ciphertext)
     # - sha256 twice over the above
     tag = b"21:magic_cap_metadata_v1,"
     value = struct.pack(">QQL", size, blocks, blocksize)
     value += ciphertext_root
+    value += secret_meta[0]
     hasher0 = hashlib.sha256()
     hasher1 = hashlib.sha256()
     hasher0.update(tag + value)
