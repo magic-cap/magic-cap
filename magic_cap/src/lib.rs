@@ -104,7 +104,7 @@
 //! `cargo run --example read-memory`.
 //!
 //! ```rust
-#![doc = include_doc::source_file!("examples/read-memory.rs")]
+#![doc = include_doc::source_file!("examples/catalog-memory.rs")]
 //! ```
 //! ### Creation From Plaintext
 //!
